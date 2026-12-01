@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import { getMe, login as apiLogin, logout as apiLogout, type LoginInput } from "@/lib/api/services/auth"
+import { ApiError } from "@/lib/api/errors"
 import { clearStoredSession, setStoredSession } from "@/lib/api/storage"
 import type { AuthUser } from "@/types"
 
@@ -16,6 +17,9 @@ type AuthContextValue = {
   user: AuthUser | null
   isReady: boolean
   isAuthenticated: boolean
+  /** API fora do ar ao abrir: a sessão pode ser válida, então não deslogar. */
+  isUnavailable: boolean
+  retrySession: () => Promise<void>
   login: (input: LoginInput) => Promise<AuthUser>
   logout: () => void
   refreshUser: () => Promise<void>
@@ -26,15 +30,19 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isReady, setIsReady] = useState(false)
+  const [isUnavailable, setIsUnavailable] = useState(false)
 
   const hydrate = useCallback(async () => {
     try {
       const me = await getMe()
       setUser(me)
+      setIsUnavailable(false)
       setStoredSession("", null, me.tenant_id, me.branch_id)
-    } catch {
-      clearStoredSession()
+    } catch (err) {
+      const ended = err instanceof ApiError && (err.status === 401 || err.status === 403)
+      setIsUnavailable(!ended)
       setUser(null)
+      if (ended) clearStoredSession()
     } finally {
       setIsReady(true)
     }
@@ -47,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (input: LoginInput) => {
     const { user: u } = await apiLogin(input)
     setStoredSession("", null, u.tenant_id, u.branch_id)
+    setIsUnavailable(false)
     setUser(u)
     return u
   }, [])
@@ -63,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
     clearStoredSession()
+    setIsUnavailable(false)
     setUser(null)
   }, [])
 
@@ -71,11 +81,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       isReady,
       isAuthenticated: !!user,
+      isUnavailable,
+      retrySession: hydrate,
       login,
       logout,
       refreshUser,
     }),
-    [user, isReady, login, logout, refreshUser],
+    [user, isReady, isUnavailable, hydrate, login, logout, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
