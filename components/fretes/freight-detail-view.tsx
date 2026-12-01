@@ -15,14 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import {
   Select,
   SelectContent,
@@ -815,26 +808,21 @@ export function FreightDetailView({ id }: { id: string }) {
         </TabsContent>
       </Tabs>
 
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Excluir frete</DialogTitle>
-            <DialogDescription>
-              O frete <strong>{freight.code}</strong> será removido (exclusão lógica). Custos,
-              abastecimentos, pedágios e lançamentos financeiros vinculados também serão excluídos.
-              Deseja continuar?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting}>
-              Cancelar
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteFreight} disabled={deleting}>
-              {deleting ? "Excluindo..." : "Excluir frete"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Excluir frete"
+        description={
+          <>
+            O frete <strong>{freight.code}</strong> será removido (exclusão lógica). Custos,
+            abastecimentos, pedágios e lançamentos financeiros vinculados também serão excluídos.
+            Deseja continuar?
+          </>
+        }
+        confirmLabel="Excluir frete"
+        loading={deleting}
+        onConfirm={handleDeleteFreight}
+      />
 
       <StartTripDialog
         freight={freight}

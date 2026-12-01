@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Command } from "cmdk"
 import { Search } from "lucide-react"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { useAuth } from "@/components/providers/auth-provider"
 import { getAllowedNavRoutes } from "@/lib/rbac/permissions"
 
@@ -40,7 +40,8 @@ export function CommandPalette() {
         <Search className="h-4 w-4" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="overflow-hidden p-0">
+        <DialogContent className="overflow-hidden p-0" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">Ir para módulo</DialogTitle>
           <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
             <Command.Input placeholder="Ir para módulo..." className="h-12 w-full border-b px-4 text-sm outline-none" />
             <Command.List className="max-h-72 overflow-y-auto p-2">

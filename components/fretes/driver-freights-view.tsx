@@ -19,9 +19,9 @@ import { PageHeader } from "@/components/shared/page-header"
 import { EmptyState } from "@/components/shared/empty-state"
 import { QueryErrorState } from "@/components/shared/query-error-state"
 import { ListPage } from "@/components/shared/list-page"
-import { ListSearchField } from "@/components/shared/list-search-field"
 import { ListStatTile } from "@/components/shared/list-stat-tile"
-import { ListFilterBar } from "@/components/shared/list-filter-bar"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { OperationFilters } from "@/components/shared/operation-filters"
 import { ListPagination } from "@/components/shared/list-pagination"
 import { StatusFilterChips } from "@/components/shared/status-filter-chips"
 import { ClickableListCard } from "@/components/shared/clickable-list-card"
@@ -45,6 +45,7 @@ import {
 } from "@/lib/ui/status-colors"
 import { resolveDriverIdForUser } from "@/lib/drivers/resolve-driver"
 import { useCompetencia } from "@/hooks/use-competencia"
+import { useListFilters } from "@/hooks/use-list-filters"
 import { useOperationContext } from "@/hooks/use-operation-context"
 import { usePermission } from "@/hooks/use-permission"
 import { PERMISSIONS } from "@/lib/rbac/permissions"
@@ -97,6 +98,23 @@ function isOverdue(f: FreightOrder): boolean {
   return new Date(f.deadline_at) < new Date()
 }
 
+type ListFilters = {
+  search: string
+  status: FreightStatus | "all"
+  driverId?: string
+  truckId?: string
+  clientId?: string
+}
+
+// Todas as chaves presentes: é por elas que se contam os filtros ativos.
+const INITIAL_FILTERS: ListFilters = {
+  search: "",
+  status: "all",
+  driverId: undefined,
+  truckId: undefined,
+  clientId: undefined,
+}
+
 /**
  * Fretes do motorista: só os atribuídos a ele, sem valores financeiros.
  */
@@ -111,28 +129,21 @@ export function DriverFreightsView() {
   const linkedDriverId =
     user != null ? resolveDriverIdForUser(user, []) : null
 
-  const [filterTruckId, setFilterTruckId] = useState<string | undefined>()
-  const [statusFilter, setStatusFilter] = useState<FreightStatus | "all">("all")
-  const [search, setSearch] = useState("")
   const [advancing, setAdvancing] = useState<string | null>(null)
   const [startTripFreight, setStartTripFreight] = useState<FreightOrder | null>(null)
   const [endOdometerFreight, setEndOdometerFreight] = useState<FreightOrder | null>(null)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const { values, set, clear, activeCount, hasActive, pagination } = useListFilters(
+    INITIAL_FILTERS,
+    { resetKey: `${competencia.ano}-${competencia.mes}` },
+  )
+  const { page, pageSize } = pagination
 
-  const competenciaKey = `${competencia.mes}-${competencia.ano}`
-  const [prevCompetenciaKey, setPrevCompetenciaKey] = useState(competenciaKey)
-  if (competenciaKey !== prevCompetenciaKey) {
-    setPrevCompetenciaKey(competenciaKey)
-    setPage(1)
-  }
-
-  const searchKey = search.trim()
+  const searchKey = values.search.trim()
   const filters = {
     competencia,
     driverId: linkedDriverId ?? undefined,
-    truckId: filterTruckId,
-    status: statusFilter === "all" ? undefined : statusFilter,
+    truckId: values.truckId,
+    status: values.status === "all" ? undefined : values.status,
     search: searchKey || undefined,
   }
 
@@ -145,8 +156,8 @@ export function DriverFreightsView() {
           pageSize,
           competencia.mes,
           competencia.ano,
-          filterTruckId ?? "",
-          statusFilter,
+          values.truckId ?? "",
+          values.status,
           searchKey,
         ]
       : null,
@@ -155,7 +166,6 @@ export function DriverFreightsView() {
   )
 
   const items = data?.items ?? []
-  const hasSearchOrStatus = statusFilter !== "all" || searchKey !== ""
   const inProgress = items.filter(
     (f) =>
       f.status === "em_transporte" ||
@@ -261,7 +271,7 @@ export function DriverFreightsView() {
       }
       stats={
         linkedDriverId && !isLoading ? (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             <ListStatTile
               icon={Package}
               label="Nesta competência"
@@ -284,42 +294,29 @@ export function DriverFreightsView() {
         ) : null
       }
       toolbar={
-        <div className="space-y-3">
-          <ListFilterBar
-            variant="glass"
-            competencia={competencia}
-            onCompetenciaShift={shift}
-            nextDisabled={!canGoForward}
-            driverId={undefined}
-            onDriverChange={() => {}}
-            showDriverFilter={false}
-            truckId={filterTruckId}
-            onTruckChange={(id) => {
-              setFilterTruckId(id)
-              setPage(1)
-            }}
-          />
-          <ListSearchField
-            value={search}
-            onChange={(value) => {
-              setSearch(value)
-              setPage(1)
-            }}
-            placeholder="Buscar por código, cidade..."
-          />
-          <StatusFilterChips
-            value={statusFilter}
-            onChange={(value) => {
-              setStatusFilter(value)
-              setPage(1)
-            }}
-            chips={STATUS_ORDER.filter((s) => s === "all" || STATUS_TAB_LABELS[s]).map((s) => ({
-              value: s,
-              label: STATUS_TAB_LABELS[s],
-              dotClassName: s !== "all" ? freightStatusDot(s) : undefined,
-            }))}
-          />
-        </div>
+        <FilterBar
+          competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
+          search={{
+            value: values.search,
+            onChange: (search) => set({ search }),
+            placeholder: "Buscar por código, cidade...",
+          }}
+          activeCount={activeCount}
+          onClear={clear}
+          chips={
+            <StatusFilterChips
+              value={values.status}
+              onChange={(status) => set({ status })}
+              chips={STATUS_ORDER.filter((s) => s === "all" || STATUS_TAB_LABELS[s]).map((s) => ({
+                value: s,
+                label: STATUS_TAB_LABELS[s],
+                dotClassName: s !== "all" ? freightStatusDot(s) : undefined,
+              }))}
+            />
+          }
+        >
+          <OperationFilters show={["truckId"]} values={values} onChange={set} />
+        </FilterBar>
       }
     >
       {!linkedDriverId || isLoading ? (
@@ -335,19 +332,16 @@ export function DriverFreightsView() {
         />
       ) : items.length === 0 ? (
         <EmptyState
-          title={hasSearchOrStatus ? "Nenhum resultado" : "Nenhum frete seu"}
+          title={hasActive ? "Nenhum resultado" : "Nenhum frete seu"}
           description={
-            hasSearchOrStatus
+            hasActive
               ? "Nenhum frete encontrado com os filtros aplicados."
               : "Quando um frete for atribuído a você nesta competência, ele aparece aqui."
           }
-          actionLabel={hasSearchOrStatus ? "Limpar filtros" : undefined}
+          actionLabel={hasActive ? "Limpar filtros" : undefined}
           onAction={
-            hasSearchOrStatus
-              ? () => {
-                  setSearch("")
-                  setStatusFilter("all")
-                }
+            hasActive
+              ? clear
               : undefined
           }
         />
@@ -465,16 +459,7 @@ export function DriverFreightsView() {
           })}
 
           {(data?.total ?? 0) > 0 ? (
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={data?.total ?? 0}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-            />
+            <ListPagination {...pagination} total={data?.total ?? 0} />
           ) : null}
         </div>
       )}

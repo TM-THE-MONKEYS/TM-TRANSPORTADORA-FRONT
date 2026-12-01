@@ -43,7 +43,10 @@ export function EntityFilterSelect({
       onValueChange={(v) => onValueChange(v === "all" ? undefined : v)}
       disabled={disabled}
     >
-      <SelectTrigger className={cn("h-8 bg-background text-xs", className)}>
+      <SelectTrigger
+        aria-label={allLabel}
+        className={cn("min-w-0 sm:w-44", value && "border-primary/50 bg-primary/5", className)}
+      >
         <SelectValue placeholder={placeholder ?? allLabel} />
       </SelectTrigger>
       <SelectContent>

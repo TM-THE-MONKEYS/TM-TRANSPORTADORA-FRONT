@@ -13,7 +13,6 @@ interface CompetenciaNavigatorProps {
   onPrevious: () => void
   onNext: () => void
   className?: string
-  size?: "sm" | "md"
   nextDisabled?: boolean
 }
 
@@ -23,16 +22,15 @@ export function CompetenciaNavigator({
   onPrevious,
   onNext,
   className,
-  size = "sm",
   nextDisabled = false,
 }: CompetenciaNavigatorProps) {
-  const btnClass = size === "sm" ? "h-8 w-8" : "h-9 w-9"
-  const labelClass = size === "sm" ? "min-w-[120px] text-xs" : "min-w-[140px] text-sm"
+  const btnClass = "h-8 w-8"
+  const labelClass = "min-w-[120px] text-sm"
 
   return (
     <div
       className={cn(
-        "flex items-center gap-1 rounded-md border bg-muted/30 px-1",
+        "flex h-10 items-center justify-between gap-1 rounded-lg border border-input bg-card px-1",
         className,
       )}
     >

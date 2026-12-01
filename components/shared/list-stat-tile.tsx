@@ -32,14 +32,14 @@ export function ListStatTile({
         onClick ? "cursor-pointer" : "cursor-default",
       )}
     >
-      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", accent)}>
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", accent)}>
         <Icon className="h-4 w-4 text-white" />
       </span>
       <div className="min-w-0">
         <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           {label}
         </p>
-        <p className="text-lg font-bold leading-tight tabular-nums">{value}</p>
+        <p className="truncate text-xl font-semibold leading-tight tracking-tight tabular-nums">{value}</p>
       </div>
     </button>
   )

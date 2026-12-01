@@ -4,10 +4,7 @@ import { Building2, CalendarClock, ChevronDown, Pencil, Plus, Trash2 } from "luc
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Sheet,
-  SheetContent,
-} from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import {
   FREQUENCY_LABELS,
   fixedExpenseEndDate,
@@ -55,10 +52,10 @@ export function FixedExpenseManagerSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
         <div className="space-y-1 pr-8">
-          <h2 className="text-lg font-semibold">Gastos fixos</h2>
-          <p className="text-sm text-muted-foreground">
+          <SheetTitle className="text-lg font-semibold tracking-tight">Gastos fixos</SheetTitle>
+          <SheetDescription className="text-sm text-muted-foreground">
             Cadastro de templates recorrentes. Lançamentos são feitos no hub da competência.
-          </p>
+          </SheetDescription>
         </div>
 
         <div className="mt-4 space-y-4">
@@ -75,7 +72,7 @@ export function FixedExpenseManagerSheet({
               </p>
             </div>
             <Button size="sm" onClick={onCreate}>
-              <Plus className="mr-1.5 h-4 w-4" />
+              <Plus className="h-4 w-4" />
               Novo
             </Button>
           </div>

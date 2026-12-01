@@ -13,14 +13,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -28,13 +20,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { PageHeader } from "@/components/shared/page-header"
-import { ListSearchField } from "@/components/shared/list-search-field"
-import { CompetenciaNavigator } from "@/components/shared/competencia-navigator"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
+import { FuelEditDialog } from "@/components/abastecimento/fuel-edit-dialog"
+import { FilterBar } from "@/components/shared/filter-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { useAuth } from "@/components/providers/auth-provider"
 import { listDrivers } from "@/lib/api/services/drivers"
 import { listFreights } from "@/lib/api/services/freight"
-import { listAllFuelRefills, registerFuelRefill, deleteFuelRefill, updateFuelRefill, type FuelRefill } from "@/lib/api/services/fuel"
+import { listAllFuelRefills, registerFuelRefill, deleteFuelRefill, type FuelRefill } from "@/lib/api/services/fuel"
 import { resolveDriverDisplayName } from "@/lib/drivers/display-name"
 import { resolveDriverIdForUser } from "@/lib/drivers/resolve-driver"
 import { isFreightClosed } from "@/lib/freight/closed-freight"
@@ -49,17 +42,16 @@ import {
   formatKmInput,
   formatLitersInput,
   formatMoneyInput,
-  kmToInput,
-  litersToInput,
-  moneyToInput,
   parseKmInput,
   parseLitersInput,
   parseMoneyInput,
 } from "@/lib/format/numbers"
+import { matchesSearch } from "@/lib/filters/list-filters"
+import { useCompetencia } from "@/hooks/use-competencia"
 import { useOperationContext } from "@/hooks/use-operation-context"
 import { getDriverName, getTruckLabel } from "@/lib/freight/active-trip"
 import { formatBRL } from "@/lib/format/currency"
-import { formatDateBR, isoToDateInput, isCompetenciaWithinLimit, shiftCompetencia } from "@/lib/format/dates"
+import { formatDateBR } from "@/lib/format/dates"
 import { usePermission } from "@/hooks/use-permission"
 import { isAdminRole, PERMISSIONS } from "@/lib/rbac/permissions"
 import { FREIGHT_STATUS_LABELS } from "@/lib/freight/status"
@@ -89,26 +81,10 @@ export function FuelView() {
   const [fuelSearch, setFuelSearch] = useState("")
   const [editRefill, setEditRefill] = useState<FuelRefill | null>(null)
   const [deleteRefill, setDeleteRefill] = useState<FuelRefill | null>(null)
-  const [editValor, setEditValor] = useState("")
-  const [editLitros, setEditLitros] = useState("")
-  const [editPosto, setEditPosto] = useState("")
-  const [editKm, setEditKm] = useState("")
-  const [editDate, setEditDate] = useState("")
-  const [editSaving, setEditSaving] = useState(false)
 
   const { trucks } = useOperationContext({ freights: false, drivers: false })
 
-  const now = new Date()
-  const [competencia, setCompetencia] = useState({ mes: now.getMonth() + 1, ano: now.getFullYear() })
-  function handleCompetenciaShift(delta: number) {
-    setCompetencia((c) => {
-      const next = shiftCompetencia(c.mes, c.ano, delta)
-      if (delta > 0 && !isCompetenciaWithinLimit(next.mes, next.ano)) return c
-      return next
-    })
-  }
-  const nextCompetencia = shiftCompetencia(competencia.mes, competencia.ano, 1)
-  const canGoForward = isCompetenciaWithinLimit(nextCompetencia.mes, nextCompetencia.ano)
+  const { competencia, shift, canGoForward } = useCompetencia()
 
   // Motorista não tem drivers:read — o vínculo vem de user.driver_id (auth/me|login).
   const { data: driversPage } = useSWR(
@@ -162,17 +138,15 @@ export function FuelView() {
   }, [refills, isMotorista, currentDriverId])
 
   const searchFilteredRefills = useMemo(() => {
-    if (!fuelSearch.trim()) return visibleRefills
-    const q = fuelSearch.trim().toLowerCase()
-    return visibleRefills.filter((r) => {
-      const freight = freightMap.get(r.freight_id)
-      return (
-        (freight?.code ?? "").toLowerCase().includes(q) ||
-        (r.posto ?? "").toLowerCase().includes(q) ||
-        (r.cidade ?? "").toLowerCase().includes(q) ||
-        resolveDriverDisplayName(r, drivers).toLowerCase().includes(q)
-      )
-    })
+    return visibleRefills.filter((r) =>
+      matchesSearch(
+        fuelSearch,
+        freightMap.get(r.freight_id)?.code,
+        r.posto,
+        r.cidade,
+        resolveDriverDisplayName(r, drivers),
+      ),
+    )
   }, [visibleRefills, fuelSearch, freightMap, drivers])
 
   const selectedFreight =
@@ -283,53 +257,6 @@ export function FuelView() {
       toast.error(err instanceof Error ? err.message : "Erro ao registrar")
     } finally {
       setSaving(false)
-    }
-  }
-
-  function openEdit(refill: FuelRefill) {
-    setEditRefill(refill)
-    setEditValor(moneyToInput(refill.valor_total))
-    setEditLitros(litersToInput(refill.litros))
-    setEditPosto(refill.posto ?? "")
-    setEditKm(kmToInput(refill.km_atual))
-    setEditDate(isoToDateInput(refill.created_at))
-  }
-
-  async function handleEditSave() {
-    if (!editRefill) return
-    // Campo não editado mantém o valor original: a máscara arredonda litros e km.
-    const valor_total =
-      editValor === moneyToInput(editRefill.valor_total)
-        ? editRefill.valor_total
-        : parseMoneyInput(editValor)
-    const litros =
-      editLitros === litersToInput(editRefill.litros)
-        ? editRefill.litros
-        : parseLitersInput(editLitros)
-    const km =
-      editKm === kmToInput(editRefill.km_atual) ? (editRefill.km_atual ?? 0) : parseKmInput(editKm)
-    if (valor_total <= 0 || litros <= 0) {
-      toast.error("Informe valor e litros válidos")
-      return
-    }
-    setEditSaving(true)
-    try {
-      await updateFuelRefill(editRefill.id, {
-        valor_total,
-        litros,
-        posto: editPosto.trim() || undefined,
-        observacoes: editPosto.trim() || undefined,
-        km_atual: km > 0 ? km : undefined,
-        data_abastecimento:
-          editDate && editDate !== isoToDateInput(editRefill.created_at) ? editDate : undefined,
-      })
-      toast.success("Abastecimento atualizado")
-      setEditRefill(null)
-      await refreshRefills(undefined, { revalidate: true })
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao atualizar")
-    } finally {
-      setEditSaving(false)
     }
   }
 
@@ -577,31 +504,24 @@ export function FuelView() {
         </p>
       )}
 
-      {/* History table */}
+      <FilterBar
+        competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
+        search={{
+          value: fuelSearch,
+          onChange: setFuelSearch,
+          placeholder: isMotorista
+            ? "Buscar por frete ou posto..."
+            : "Buscar por frete, posto ou motorista...",
+        }}
+        activeCount={fuelSearch.trim() ? 1 : 0}
+        onClear={() => setFuelSearch("")}
+      />
+
       <Card variant="glass" size="sm">
         <CardHeader className="flex-col items-start gap-3 pb-0 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">
             {isMotorista ? "Meus abastecimentos" : "Histórico de abastecimentos"}
           </CardTitle>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <CompetenciaNavigator
-              mes={competencia.mes}
-              ano={competencia.ano}
-              onPrevious={() => handleCompetenciaShift(-1)}
-              onNext={() => handleCompetenciaShift(1)}
-              nextDisabled={!canGoForward}
-            />
-            <ListSearchField
-              value={fuelSearch}
-              onChange={setFuelSearch}
-              placeholder={
-                isMotorista
-                  ? "Buscar por frete ou posto..."
-                  : "Buscar por frete, posto ou motorista..."
-              }
-              className="w-full sm:w-64"
-            />
-          </div>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -705,7 +625,7 @@ export function FuelView() {
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={() => openEdit(entry)}
+                              onClick={() => setEditRefill(entry)}
                               aria-label="Editar abastecimento"
                             >
                               <Pencil className="h-4 w-4" />
@@ -732,64 +652,23 @@ export function FuelView() {
         </div>
       </Card>
 
-      <Dialog open={Boolean(editRefill)} onOpenChange={(o) => !o && setEditRefill(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar abastecimento</DialogTitle>
-            <DialogDescription>Ajuste valor, litros, posto, data ou quilometragem.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 py-2">
-            <div className="grid gap-2">
-              <Label htmlFor="edit-fuel-valor">Valor (R$)</Label>
-              <Input id="edit-fuel-valor" value={editValor} onChange={(e) => setEditValor(formatMoneyInput(e.target.value))} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="edit-fuel-litros">Litros</Label>
-              <Input id="edit-fuel-litros" value={editLitros} onChange={(e) => setEditLitros(formatLitersInput(e.target.value))} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="edit-fuel-posto">Posto / observação</Label>
-              <Input id="edit-fuel-posto" value={editPosto} onChange={(e) => setEditPosto(e.target.value)} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="edit-fuel-km">Quilometragem</Label>
-              <Input id="edit-fuel-km" value={editKm} onChange={(e) => setEditKm(formatKmInput(e.target.value))} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="edit-fuel-date">Data</Label>
-              <Input id="edit-fuel-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditRefill(null)} disabled={editSaving}>
-              Cancelar
-            </Button>
-            <Button onClick={handleEditSave} disabled={editSaving}>
-              {editSaving ? "Salvando..." : "Salvar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {editRefill && (
+        <FuelEditDialog
+          key={editRefill.id}
+          refill={editRefill}
+          onClose={() => setEditRefill(null)}
+          onSaved={() => refreshRefills(undefined, { revalidate: true })}
+        />
+      )}
 
-      <Dialog open={Boolean(deleteRefill)} onOpenChange={(o) => !o && setDeleteRefill(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Excluir abastecimento</DialogTitle>
-            <DialogDescription>
-              Esta ação cancela o lançamento financeiro vinculado e remove o custo do frete. Deseja
-              continuar?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteRefill(null)}>
-              Cancelar
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteConfirm}>
-              Excluir
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={Boolean(deleteRefill)}
+        onOpenChange={(open) => !open && setDeleteRefill(null)}
+        title="Excluir abastecimento"
+        description="Esta ação cancela o lançamento financeiro vinculado e remove o custo do frete. Deseja continuar?"
+        confirmLabel="Excluir"
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
     </AppCanvas>
   )

@@ -256,7 +256,7 @@ export async function createFinanceEntry(
   if (shouldUseMocks()) {
     const entry: FinanceEntry = {
       ...data,
-      id: `fin-${Date.now()}`,
+      id: `fin-${crypto.randomUUID()}`,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }

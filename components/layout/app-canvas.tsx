@@ -14,11 +14,11 @@ export function AppCanvas({ children, className }: AppCanvasProps) {
   return (
     <div
       className={cn(
-        "app-canvas -m-4 min-h-[calc(100vh-7.75rem)] p-3 md:-m-6 md:p-4 xl:p-5",
+        "app-canvas under-bar -mx-4 -mb-4 min-h-[calc(100dvh-2.75rem)] px-3 pb-3 md:-mx-6 md:-mb-6 md:px-4 md:pb-4 xl:px-5 xl:pb-5",
         className,
       )}
     >
-      {children}
+      <div className="page-enter">{children}</div>
     </div>
   )
 }

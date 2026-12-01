@@ -54,8 +54,8 @@ export function HomeHub() {
      * Bleed edge-to-edge. Foto full-bleed + bloco (saudação + dock) no terço
      * superior/centro — evita botões soltos e evita “tudo no rodapé”.
      */
-    <div className="-m-4 flex min-h-[calc(100dvh-7.75rem)] flex-col md:-m-6">
-      <div className="relative flex min-h-[calc(100dvh-7.75rem)] flex-1 flex-col">
+    <div className="-mx-4 -mb-4 mt-[calc(-1*var(--bar-h)-var(--main-pad))] flex min-h-[calc(100dvh-2.75rem)] flex-col md:-mx-6 md:-mb-6">
+      <div className="relative flex flex-1 flex-col pt-[var(--bar-h)]">
         {/* Mesmo asset e carregamento do login (`siteConfig.branding.loginImage`) — sem next/image cache */}
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"

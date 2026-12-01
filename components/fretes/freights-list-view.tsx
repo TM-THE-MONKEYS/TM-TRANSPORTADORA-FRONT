@@ -16,21 +16,14 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PageHeader } from "@/components/shared/page-header"
 import { EmptyState } from "@/components/shared/empty-state"
 import { QueryErrorState } from "@/components/shared/query-error-state"
 import { ListPage } from "@/components/shared/list-page"
-import { ListSearchField } from "@/components/shared/list-search-field"
 import { ListStatTile } from "@/components/shared/list-stat-tile"
-import { ListFilterBar } from "@/components/shared/list-filter-bar"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { OperationFilters } from "@/components/shared/operation-filters"
 import { ListPagination } from "@/components/shared/list-pagination"
 import { StatusFilterChips } from "@/components/shared/status-filter-chips"
 import { ClickableListCard } from "@/components/shared/clickable-list-card"
@@ -39,7 +32,6 @@ import {
   advanceFreightStatus,
   getFreightsCostsSummary,
   getFreightsSummary,
-  listCustomers,
   listFreights,
 } from "@/lib/api/services/freight"
 import { formatFreightRouteShort } from "@/lib/freight/route-label"
@@ -55,6 +47,7 @@ import {
   STATUS_TONE,
 } from "@/lib/ui/status-colors"
 import { useCompetencia } from "@/hooks/use-competencia"
+import { useListFilters } from "@/hooks/use-list-filters"
 import { useOperationContext } from "@/hooks/use-operation-context"
 import { usePermission } from "@/hooks/use-permission"
 import { PERMISSIONS } from "@/lib/rbac/permissions"
@@ -129,6 +122,23 @@ function requirePatchedPage(
   }
 }
 
+type ListFilters = {
+  search: string
+  status: FreightStatus | "all"
+  driverId?: string
+  truckId?: string
+  clientId?: string
+}
+
+// Todas as chaves presentes: é por elas que se contam os filtros ativos.
+const INITIAL_FILTERS: ListFilters = {
+  search: "",
+  status: "all",
+  driverId: undefined,
+  truckId: undefined,
+  clientId: undefined,
+}
+
 export function FreightsListView() {
   const router = useRouter()
   const canWrite = usePermission(PERMISSIONS.freightWrite)
@@ -136,31 +146,20 @@ export function FreightsListView() {
   const { drivers, trucks } = useOperationContext({ freights: false })
   const { competencia, shift, canGoForward } = useCompetencia()
 
-  const [filterDriverId, setFilterDriverId] = useState<string | undefined>()
-  const [filterTruckId, setFilterTruckId] = useState<string | undefined>()
-  const [filterClientId, setFilterClientId] = useState<string | undefined>()
-
-  const [statusFilter, setStatusFilter] = useState<FreightStatus | "all">("all")
-  const [search, setSearch] = useState("")
   const [advancing, setAdvancing] = useState<string | null>(null)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const { values, set, clear, activeCount, hasActive, pagination } = useListFilters(
+    INITIAL_FILTERS,
+    { resetKey: `${competencia.ano}-${competencia.mes}` },
+  )
+  const { page, pageSize } = pagination
 
-  // Reset page when competência changes (React: adjust state during render).
-  const competenciaKey = `${competencia.mes}-${competencia.ano}`
-  const [prevCompetenciaKey, setPrevCompetenciaKey] = useState(competenciaKey)
-  if (competenciaKey !== prevCompetenciaKey) {
-    setPrevCompetenciaKey(competenciaKey)
-    setPage(1)
-  }
-
-  const searchKey = search.trim()
+  const searchKey = values.search.trim()
   const filters = {
     competencia,
-    driverId: filterDriverId,
-    truckId: filterTruckId,
-    clientId: filterClientId,
-    status: statusFilter === "all" ? undefined : statusFilter,
+    driverId: values.driverId,
+    truckId: values.truckId,
+    clientId: values.clientId,
+    status: values.status === "all" ? undefined : values.status,
     search: searchKey || undefined,
   }
 
@@ -170,10 +169,10 @@ export function FreightsListView() {
     pageSize,
     competencia.mes,
     competencia.ano,
-    filterDriverId ?? "",
-    filterTruckId ?? "",
-    filterClientId ?? "",
-    statusFilter,
+    values.driverId ?? "",
+    values.truckId ?? "",
+    values.clientId ?? "",
+    values.status,
     searchKey,
   ] as const
 
@@ -181,10 +180,10 @@ export function FreightsListView() {
     "freights-summary",
     competencia.mes,
     competencia.ano,
-    filterDriverId ?? "",
-    filterTruckId ?? "",
-    filterClientId ?? "",
-    statusFilter,
+    values.driverId ?? "",
+    values.truckId ?? "",
+    values.clientId ?? "",
+    values.status,
     searchKey,
   ] as const
 
@@ -200,10 +199,6 @@ export function FreightsListView() {
     { keepPreviousData: true },
   )
 
-  const { data: customers } = useSWR("customers", listCustomers, {
-    revalidateOnFocus: false,
-  })
-
   const items = data?.items ?? []
   // Chave estável por ids da página; só dispara após a lista ter dados (batch único).
   const costsKey =
@@ -217,9 +212,6 @@ export function FreightsListView() {
     { revalidateOnFocus: false },
   )
   const overdueCount = summaryError ? null : (summary?.com_atraso ?? 0)
-  const hasSearchOrStatus =
-    statusFilter !== "all" || searchKey !== "" || Boolean(filterClientId)
-
   async function handleAdvance(e: React.MouseEvent, freight: FreightOrder) {
     e.stopPropagation()
     const next = nextFreightStatus(freight.status)
@@ -256,7 +248,7 @@ export function FreightsListView() {
             canWrite && (
               <Button asChild>
                 <Link href="/dashboard/fretes/novo">
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Nova ordem
                 </Link>
               </Button>
@@ -266,7 +258,7 @@ export function FreightsListView() {
       }
       stats={
         !isLoading ? (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             <ListStatTile
               icon={TrendingUp}
               label="Faturamento bruto"
@@ -291,75 +283,29 @@ export function FreightsListView() {
         ) : null
       }
       toolbar={
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <ListFilterBar
-              variant="glass"
-              competencia={competencia}
-              onCompetenciaShift={shift}
-              nextDisabled={!canGoForward}
-              driverId={filterDriverId}
-              onDriverChange={(id) => { setFilterDriverId(id); setPage(1) }}
-              truckId={filterTruckId}
-              onTruckChange={(id) => { setFilterTruckId(id); setPage(1) }}
-              showClear={false}
+        <FilterBar
+          competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
+          search={{
+            value: values.search,
+            onChange: (search) => set({ search }),
+            placeholder: "Buscar por código, cliente, cidade...",
+          }}
+          activeCount={activeCount}
+          onClear={clear}
+          chips={
+            <StatusFilterChips
+              value={values.status}
+              onChange={(status) => set({ status })}
+              chips={STATUS_ORDER.map((s) => ({
+                value: s,
+                label: STATUS_TAB_LABELS[s],
+                dotClassName: s !== "all" ? freightStatusDot(s) : undefined,
+              }))}
             />
-            <Select
-              value={filterClientId ?? "all"}
-              onValueChange={(v) => {
-                setFilterClientId(v === "all" ? undefined : v)
-                setPage(1)
-              }}
-            >
-              <SelectTrigger className="h-8 w-[180px] border-foreground/15 bg-background/60 text-xs">
-                <SelectValue placeholder="Cliente" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos clientes</SelectItem>
-                {(customers ?? []).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {(filterDriverId || filterTruckId || filterClientId) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-                onClick={() => {
-                  setFilterDriverId(undefined)
-                  setFilterTruckId(undefined)
-                  setFilterClientId(undefined)
-                  setPage(1)
-                }}
-              >
-                Limpar
-              </Button>
-            )}
-          </div>
-          <ListSearchField
-            value={search}
-            onChange={(value) => {
-              setSearch(value)
-              setPage(1)
-            }}
-            placeholder="Buscar por código, cliente, cidade..."
-          />
-          <StatusFilterChips
-            value={statusFilter}
-            onChange={(value) => {
-              setStatusFilter(value)
-              setPage(1)
-            }}
-            chips={STATUS_ORDER.map((s) => ({
-              value: s,
-              label: STATUS_TAB_LABELS[s],
-              dotClassName: s !== "all" ? freightStatusDot(s) : undefined,
-            }))}
-          />
-        </div>
+          }
+        >
+          <OperationFilters show={["driverId", "truckId", "clientId"]} values={values} onChange={set} />
+        </FilterBar>
       }
     >
       {isLoading && !data ? (
@@ -375,26 +321,22 @@ export function FreightsListView() {
         />
       ) : items.length === 0 ? (
         <EmptyState
-          title={hasSearchOrStatus ? "Nenhum resultado" : "Nenhum frete"}
+          title={hasActive ? "Nenhum resultado" : "Nenhum frete"}
           description={
-            hasSearchOrStatus
+            hasActive
               ? "Nenhum frete encontrado com os filtros aplicados."
               : "Nenhum frete nesta competência."
           }
           actionLabel={
-            hasSearchOrStatus
+            hasActive
               ? "Limpar filtros"
               : canWrite
                 ? "Nova ordem"
                 : undefined
           }
           onAction={
-            hasSearchOrStatus
-              ? () => {
-                  setSearch("")
-                  setStatusFilter("all")
-                  setFilterClientId(undefined)
-                }
+            hasActive
+              ? clear
               : canWrite
                 ? () => router.push("/dashboard/fretes/novo")
                 : undefined
@@ -514,16 +456,7 @@ export function FreightsListView() {
           })}
 
           {(data?.total ?? 0) > 0 ? (
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={data?.total ?? 0}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-            />
+            <ListPagination {...pagination} total={data?.total ?? 0} />
           ) : null}
         </div>
       )}

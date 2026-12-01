@@ -11,7 +11,7 @@ import { formatBRL } from "@/lib/format/currency"
 import { formatDateTimeBR } from "@/lib/format/dates"
 import { sortFreightsByRecent } from "@/lib/freight/report-metrics"
 
-/** Reusa a chave SWR `op-freights` (ListFilterBar no dashboard) — sem segundo listFreights. */
+/** Reusa a chave SWR `op-freights` (OperationFilters no dashboard) — sem segundo listFreights. */
 export function DashboardRecentFreights() {
   const { freights, isLoading } = useOperationContext({
     freights: true,

@@ -26,7 +26,7 @@ export function StatusFilterChips<T extends string>({
   className,
 }: StatusFilterChipsProps<T>) {
   return (
-    <div className={cn("flex flex-wrap gap-2", className)} role="group" aria-label="Filtrar por status">
+    <div className={cn("-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] sm:flex-wrap", className)} role="group" aria-label="Filtrar por status">
       {chips.map((chip) => {
         if (chip.visible === false) return null
         const active = value === chip.value
@@ -34,13 +34,14 @@ export function StatusFilterChips<T extends string>({
           <button
             key={String(chip.value)}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(chip.value)}
             className={cn(
-              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all",
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
-                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground",
+                ? "liquid-control border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
             )}
           >
             {chip.value !== "all" && chip.dotClassName ? (
