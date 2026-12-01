@@ -68,6 +68,22 @@ export function parseKmInput(value: string): number {
   return Number.isFinite(n) ? n : 0
 }
 
+/*
+ * Valor numérico → texto do campo. Não usar formatXInput(String(n)): a máscara lê
+ * dígitos como centavos e 1500 viraria "15,00".
+ */
+export function moneyToInput(value: number): string {
+  return formatMoneyInput(value.toFixed(2))
+}
+
+export function litersToInput(value: number): string {
+  return formatLitersInput(value.toFixed(1).replace(".", ","))
+}
+
+export function kmToInput(value: number | null | undefined): string {
+  return value == null ? "" : formatKmInput(String(Math.round(value)))
+}
+
 export function formatKm(km: number | null | undefined): string {
   if (km == null || !Number.isFinite(km)) return "—"
   return `${km.toLocaleString("pt-BR")} km`

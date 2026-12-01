@@ -6,6 +6,7 @@ import {
   useReactTable,
   getCoreRowModel,
   getSortedRowModel,
+  getPaginationRowModel,
   flexRender,
   type ColumnDef,
   type SortingState,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ListSearchField } from "@/components/shared/list-search-field"
+import { ListPagination } from "@/components/shared/list-pagination"
 import { EmptyState } from "@/components/shared/empty-state"
 import { useTableDensity } from "@/hooks/use-table-density"
 import {
@@ -117,6 +119,8 @@ interface FinanceEntriesTableProps {
   exportLabel?: string
 }
 
+const PAGE_SIZE_OPTIONS = [25, 50, 100]
+
 const CHIPS: { id: QuickFilter; label: string }[] = [
   { id: "all", label: "Todos" },
   { id: "despesa", label: "Despesas" },
@@ -143,6 +147,8 @@ export function FinanceEntriesTable({
   const [search, setSearch] = useState("")
   const [vencidoFilter, setVencidoFilter] = useState(false)
   const [sorting, setSorting] = useState<SortingState>([{ id: "data", desc: true }])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
   const [density, toggleDensity] = useTableDensity()
 
   function activeChip(): QuickFilter {
@@ -155,6 +161,7 @@ export function FinanceEntriesTable({
   }
 
   function setQuick(next: QuickFilter) {
+    setPage(1)
     if (next === "vencido") {
       onFilterTypeChange("all")
       onFilterStatusChange("all")
@@ -338,13 +345,19 @@ export function FinanceEntriesTable({
     ]
   }, [canAdmin, onMarkPaid, onEdit, onDelete])
 
+  // Filtrar ou excluir pode reduzir o total: nunca exibir uma página além da última.
+  const lastPage = Math.max(1, Math.ceil(filteredEntries.length / pageSize))
+  const pageIndex = Math.min(page, lastPage) - 1
+
   const table = useReactTable({
     data: filteredEntries,
     columns,
-    state: { sorting },
+    state: { sorting, pagination: { pageIndex, pageSize } },
+    autoResetPageIndex: false,
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
   })
 
   const colCount = canAdmin ? 8 : 7
@@ -377,7 +390,10 @@ export function FinanceEntriesTable({
         <div className="flex items-center gap-2">
           <ListSearchField
             value={search}
-            onChange={setSearch}
+            onChange={(value) => {
+              setSearch(value)
+              setPage(1)
+            }}
             placeholder="Buscar descrição ou categoria..."
             className="w-full sm:w-64"
           />
@@ -608,6 +624,20 @@ export function FinanceEntriesTable({
             </Card>
           ))}
         </div>
+      )}
+
+      {!loading && filteredEntries.length > PAGE_SIZE_OPTIONS[0] && (
+        <ListPagination
+          page={pageIndex + 1}
+          pageSize={pageSize}
+          total={filteredEntries.length}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
+        />
       )}
 
       {/* Empty state */}

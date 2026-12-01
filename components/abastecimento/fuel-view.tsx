@@ -49,6 +49,9 @@ import {
   formatKmInput,
   formatLitersInput,
   formatMoneyInput,
+  kmToInput,
+  litersToInput,
+  moneyToInput,
   parseKmInput,
   parseLitersInput,
   parseMoneyInput,
@@ -285,17 +288,26 @@ export function FuelView() {
 
   function openEdit(refill: FuelRefill) {
     setEditRefill(refill)
-    setEditValor(formatMoneyInput(String(refill.valor_total)))
-    setEditLitros(formatLitersInput(String(refill.litros)))
+    setEditValor(moneyToInput(refill.valor_total))
+    setEditLitros(litersToInput(refill.litros))
     setEditPosto(refill.posto ?? "")
-    setEditKm(refill.km_atual != null ? formatKmInput(String(refill.km_atual)) : "")
+    setEditKm(kmToInput(refill.km_atual))
     setEditDate(isoToDateInput(refill.created_at))
   }
 
   async function handleEditSave() {
     if (!editRefill) return
-    const valor_total = parseMoneyInput(editValor)
-    const litros = parseLitersInput(editLitros)
+    // Campo não editado mantém o valor original: a máscara arredonda litros e km.
+    const valor_total =
+      editValor === moneyToInput(editRefill.valor_total)
+        ? editRefill.valor_total
+        : parseMoneyInput(editValor)
+    const litros =
+      editLitros === litersToInput(editRefill.litros)
+        ? editRefill.litros
+        : parseLitersInput(editLitros)
+    const km =
+      editKm === kmToInput(editRefill.km_atual) ? (editRefill.km_atual ?? 0) : parseKmInput(editKm)
     if (valor_total <= 0 || litros <= 0) {
       toast.error("Informe valor e litros válidos")
       return
@@ -307,8 +319,9 @@ export function FuelView() {
         litros,
         posto: editPosto.trim() || undefined,
         observacoes: editPosto.trim() || undefined,
-        km_atual: parseKmInput(editKm) > 0 ? parseKmInput(editKm) : undefined,
-        data_abastecimento: editDate || undefined,
+        km_atual: km > 0 ? km : undefined,
+        data_abastecimento:
+          editDate && editDate !== isoToDateInput(editRefill.created_at) ? editDate : undefined,
       })
       toast.success("Abastecimento atualizado")
       setEditRefill(null)
@@ -728,11 +741,11 @@ export function FuelView() {
           <div className="grid gap-3 py-2">
             <div className="grid gap-2">
               <Label htmlFor="edit-fuel-valor">Valor (R$)</Label>
-              <Input id="edit-fuel-valor" value={editValor} onChange={(e) => setEditValor(e.target.value)} />
+              <Input id="edit-fuel-valor" value={editValor} onChange={(e) => setEditValor(formatMoneyInput(e.target.value))} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="edit-fuel-litros">Litros</Label>
-              <Input id="edit-fuel-litros" value={editLitros} onChange={(e) => setEditLitros(e.target.value)} />
+              <Input id="edit-fuel-litros" value={editLitros} onChange={(e) => setEditLitros(formatLitersInput(e.target.value))} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="edit-fuel-posto">Posto / observação</Label>
@@ -740,7 +753,7 @@ export function FuelView() {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="edit-fuel-km">Quilometragem</Label>
-              <Input id="edit-fuel-km" value={editKm} onChange={(e) => setEditKm(e.target.value)} />
+              <Input id="edit-fuel-km" value={editKm} onChange={(e) => setEditKm(formatKmInput(e.target.value))} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="edit-fuel-date">Data</Label>
