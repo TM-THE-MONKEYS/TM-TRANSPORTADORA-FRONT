@@ -10,7 +10,8 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/api/") &&
     !pathname.startsWith("/api/auth/") &&
     !pathname.startsWith("/api/v1/") &&
-    pathname !== "/api/backend-health"
+    pathname !== "/api/backend-health" &&
+    pathname !== "/api/cron/health-check"
   ) {
     return new NextResponse(null, { status: 404 })
   }
