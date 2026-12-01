@@ -53,7 +53,7 @@ NEXT_PUBLIC_USE_MOCKS=false
 - Dashboard operacional (KPIs, gráficos, filtros)
 - Gestão de fretes (CRUD, timeline, ocorrências, checklist)
 - Gestão de frota (caminhões, implementos)
-- Gestão de motoristas (CRUD, assinatura, uploads UI)
+- Gestão de motoristas (CRUD, documentos/uploads UI)
 
 ## Documentação
 

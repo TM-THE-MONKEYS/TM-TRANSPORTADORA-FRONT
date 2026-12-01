@@ -129,7 +129,6 @@ Módulos alinhados: Fretes, Frota, Motoristas, Financeiro (paginação + EmptySt
 | `Skeleton` | Loading genérico |
 | `AppSidebar` | Navegação de módulos |
 | `CommandPalette` | Atalho Ctrl+K entre módulos |
-| `SignaturePad` | Assinatura motorista |
 | `DeliveryChecklist` | Checklist entrega |
 
 ## Atalhos
