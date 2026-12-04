@@ -2,8 +2,9 @@ export const runtime = "edge"
 export const dynamic = "force-dynamic"
 
 export async function GET(req: Request) {
-  const authHeader = req.headers.get("authorization")
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET
+  // Sem segredo configurado, negar: senão "Bearer undefined" seria aceito.
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 })
   }
 

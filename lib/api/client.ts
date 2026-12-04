@@ -20,7 +20,9 @@ async function refreshSessionViaBff(): Promise<void> {
     cache: "no-store",
   })
   if (!res.ok) {
-    throw new ApiError(401, "Sessão expirada. Faça login novamente.")
+    throw res.status === 401
+      ? new ApiError(401, "Sessão expirada. Faça login novamente.")
+      : new ApiError(res.status, "Serviço temporariamente indisponível. Tente novamente.")
   }
 }
 
@@ -80,8 +82,9 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     try {
       await refreshSessionViaBff()
       return apiRequest<T>(path, { ...options, _retry: true })
-    } catch {
-      throw new ApiError(401, "Sessão expirada. Faça login novamente.")
+    } catch (err) {
+      if (err instanceof ApiError) throw err
+      throw new ApiError(0, "Erro de rede ao chamar a API.")
     }
   }
 

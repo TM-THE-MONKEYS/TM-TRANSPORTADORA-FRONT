@@ -1,17 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Flag, Truck } from "lucide-react"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { FormDialog } from "@/components/shared/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { endFreightOdometer, startFreightTrip } from "@/lib/api/services/freight"
@@ -71,77 +64,72 @@ export function StartTripDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Iniciar viagem</DialogTitle>
-          <DialogDescription>
-            {freight
-              ? `Registre o KM inicial e confirme o checklist de ${freight.code}.`
-              : "Registre o KM inicial e confirme o checklist."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-1">
-          <div className="space-y-2">
-            <Label htmlFor="start-trip-km">KM inicial</Label>
-            <Input
-              id="start-trip-km"
-              inputMode="numeric"
-              placeholder="Ex.: 185.420"
-              value={kmDisplay}
-              onChange={(e) => setKmDisplay(formatKmInput(e.target.value))}
-              autoComplete="off"
-            />
-          </div>
-
-          <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Checklist obrigatório
-            </p>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="start-check-docs"
-                checked={checkDocs}
-                onCheckedChange={(v) => setCheckDocs(v === true)}
-              />
-              <Label htmlFor="start-check-docs" className="cursor-pointer font-normal">
-                Documentos / CNH ok
-              </Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="start-check-veiculo"
-                checked={checkVeiculo}
-                onCheckedChange={(v) => setCheckVeiculo(v === true)}
-              />
-              <Label htmlFor="start-check-veiculo" className="cursor-pointer font-normal">
-                Veículo conferido
-              </Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="start-check-carga"
-                checked={checkCarga}
-                onCheckedChange={(v) => setCheckCarga(v === true)}
-              />
-              <Label htmlFor="start-check-carga" className="cursor-pointer font-normal">
-                Carga conferida
-              </Label>
-            </div>
-          </div>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Truck}
+      title="Iniciar viagem"
+      description={
+        freight
+          ? `Registre o KM inicial e confirme o checklist de ${freight.code}.`
+          : "Registre o KM inicial e confirme o checklist."
+      }
+      submitLabel="Iniciar viagem"
+      submittingLabel="Iniciando..."
+      submitDisabled={!canSubmit}
+      loading={submitting}
+      onSubmit={handleSubmit}
+    >
+      <div className="space-y-4 py-1">
+        <div className="space-y-2">
+          <Label htmlFor="start-trip-km">KM inicial</Label>
+          <Input
+            id="start-trip-km"
+            inputMode="numeric"
+            placeholder="Ex.: 185.420"
+            value={kmDisplay}
+            onChange={(e) => setKmDisplay(formatKmInput(e.target.value))}
+            autoComplete="off"
+          />
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
-            Cancelar
-          </Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
-            {submitting ? "Iniciando..." : "Iniciar viagem"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <div className="space-y-3 rounded-lg border border-border/60 bg-muted/20 p-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Checklist obrigatório
+          </p>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="start-check-docs"
+              checked={checkDocs}
+              onCheckedChange={(v) => setCheckDocs(v === true)}
+            />
+            <Label htmlFor="start-check-docs" className="cursor-pointer font-normal">
+              Documentos / CNH ok
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="start-check-veiculo"
+              checked={checkVeiculo}
+              onCheckedChange={(v) => setCheckVeiculo(v === true)}
+            />
+            <Label htmlFor="start-check-veiculo" className="cursor-pointer font-normal">
+              Veículo conferido
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="start-check-carga"
+              checked={checkCarga}
+              onCheckedChange={(v) => setCheckCarga(v === true)}
+            />
+            <Label htmlFor="start-check-carga" className="cursor-pointer font-normal">
+              Carga conferida
+            </Label>
+          </div>
+        </div>
+      </div>
+    </FormDialog>
   )
 }
 
@@ -191,42 +179,35 @@ export function EndOdometerDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Registrar KM final</DialogTitle>
-          <DialogDescription>
-            {freight
-              ? `Encerre o odômetro de ${freight.code}${
-                  freight.km_inicial != null
-                    ? ` (mínimo: ${formatKm(freight.km_inicial)})`
-                    : ""
-                }.`
-              : "Informe o KM final da viagem."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-2 py-1">
-          <Label htmlFor="end-odo-km">KM final</Label>
-          <Input
-            id="end-odo-km"
-            inputMode="numeric"
-            placeholder="Ex.: 186.050"
-            value={kmDisplay}
-            onChange={(e) => setKmDisplay(formatKmInput(e.target.value))}
-            autoComplete="off"
-          />
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
-            Cancelar
-          </Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
-            {submitting ? "Salvando..." : "Registrar KM final"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Flag}
+      title="Registrar KM final"
+      description={
+        freight
+          ? `Encerre o odômetro de ${freight.code}${
+              freight.km_inicial != null ? ` (mínimo: ${formatKm(freight.km_inicial)})` : ""
+            }.`
+          : "Informe o KM final da viagem."
+      }
+      submitLabel="Registrar KM final"
+      submittingLabel="Salvando..."
+      submitDisabled={!canSubmit}
+      loading={submitting}
+      onSubmit={handleSubmit}
+    >
+      <div className="space-y-2 py-1">
+        <Label htmlFor="end-odo-km">KM final</Label>
+        <Input
+          id="end-odo-km"
+          inputMode="numeric"
+          placeholder="Ex.: 186.050"
+          value={kmDisplay}
+          onChange={(e) => setKmDisplay(formatKmInput(e.target.value))}
+          autoComplete="off"
+        />
+      </div>
+    </FormDialog>
   )
 }

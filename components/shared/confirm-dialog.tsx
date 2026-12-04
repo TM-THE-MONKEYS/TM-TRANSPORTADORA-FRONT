@@ -1,21 +1,19 @@
 "use client"
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { AlertTriangle, CircleHelp } from "lucide-react"
+import { AppDialog } from "@/components/shared/app-dialog"
 import { Button } from "@/components/ui/button"
+import { usePendingAction } from "@/hooks/use-pending-action"
 
 type ConfirmDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  description: string
+  description: React.ReactNode
   confirmLabel?: string
+  tone?: "primary" | "danger"
   loading?: boolean
-  onConfirm: () => void
+  onConfirm: () => unknown
 }
 
 export function ConfirmDialog({
@@ -24,25 +22,42 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirmar",
-  loading,
+  tone = "danger",
+  loading = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { pending, run } = usePendingAction()
+  const busy = loading || pending
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-muted-foreground">{description}</p>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      icon={tone === "danger" ? AlertTriangle : CircleHelp}
+      tone={tone}
+      busy={busy}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
             Cancelar
           </Button>
-          <Button type="button" variant="destructive" onClick={onConfirm} disabled={loading}>
-            {loading ? "Aguarde..." : confirmLabel}
+          <Button
+            type="button"
+            variant={tone === "danger" ? "destructive" : "default"}
+            onClick={() => void run(onConfirm)}
+            disabled={busy}
+          >
+            {busy ? "Aguarde..." : confirmLabel}
           </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    />
   )
 }

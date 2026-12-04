@@ -1,5 +1,10 @@
+import { Suspense } from "react"
 import { MaintenanceView } from "@/components/manutencao/maintenance-view"
 
 export default function ManutencaoPage() {
-  return <MaintenanceView />
+  return (
+    <Suspense fallback={null}>
+      <MaintenanceView />
+    </Suspense>
+  )
 }

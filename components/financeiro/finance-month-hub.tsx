@@ -1,17 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useMemo, useState } from "react"
 import dynamic from "next/dynamic"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { Settings2, X } from "lucide-react"
+import { Settings2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { CompetenciaNavigator } from "@/components/shared/competencia-navigator"
-import { EntityFilterSelect } from "@/components/shared/entity-filter-select"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { OperationFilters } from "@/components/shared/operation-filters"
+import { QueryErrorState } from "@/components/shared/query-error-state"
+import { StatusFilterChips } from "@/components/shared/status-filter-chips"
 import { FinanceEntriesTable } from "@/components/financeiro/finance-entries-table"
 import { FinancePendingFixedList } from "@/components/financeiro/finance-pending-fixed-list"
-import { ListPagination } from "@/components/shared/list-pagination"
 import {
   getFixedExpenseLaunchStatus,
   launchFixedExpense,
@@ -20,15 +21,15 @@ import {
 import {
   getCashFlow,
   invalidateFinanceCaches,
-  listFinanceEntries,
+  listAllFinanceEntries,
 } from "@/lib/api/services/finance"
-import { useOperationContext } from "@/hooks/use-operation-context"
-import { getTruckLabel } from "@/lib/freight/active-trip"
+import { useListFilters } from "@/hooks/use-list-filters"
+import { filterFinanceEntries, type FinanceQuickFilter } from "@/lib/finance/entry-filters"
 import { formatBRL } from "@/lib/format/currency"
 import { formatCompetenciaLabel } from "@/lib/format/dates"
 import { SEMANTIC } from "@/lib/ui/status-colors"
 import { cn } from "@/lib/utils"
-import type { FinanceEntry, FinanceEntryStatus, FinanceEntryType } from "@/types"
+import type { FinanceEntry } from "@/types"
 
 const FinanceCharts = dynamic(
   () => import("@/components/financeiro/finance-charts").then((m) => m.FinanceCharts),
@@ -39,7 +40,29 @@ const FinanceCharts = dynamic(
 )
 
 const DEFAULT_PAGE_SIZE = 50
-const PAGE_SIZE_OPTIONS = [25, 50, 100]
+
+type FinanceFilters = {
+  search: string
+  quick: FinanceQuickFilter | "all"
+  truckId?: string
+  driverId?: string
+}
+
+const INITIAL_FILTERS: FinanceFilters = {
+  search: "",
+  quick: "all",
+  truckId: undefined,
+  driverId: undefined,
+}
+
+const QUICK_CHIPS: { value: FinanceQuickFilter | "all"; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "despesa", label: "Despesas" },
+  { value: "receita", label: "Receitas" },
+  { value: "pendente", label: "Pendentes" },
+  { value: "pago", label: "Pagos" },
+  { value: "vencido", label: "Vencidos" },
+]
 
 interface FinanceMonthHubProps {
   competencia: { mes: number; ano: number }
@@ -65,69 +88,36 @@ export function FinanceMonthHub({
   onDriverFilterChange,
   canGoForward = true,
 }: FinanceMonthHubProps) {
-  const [filterType, setFilterType] = useState<FinanceEntryType | "all">("all")
-  const [filterStatus, setFilterStatus] = useState<FinanceEntryStatus | "all">("all")
-  const [filterTruckId, setFilterTruckId] = useState<string | undefined>()
-  const [filterDriverId, setFilterDriverId] = useState<string | undefined>()
   const [launchingAll, setLaunchingAll] = useState(false)
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const { values, set, clear, activeCount, hasActive, pagination } = useListFilters(
+    INITIAL_FILTERS,
+    { pageSize: DEFAULT_PAGE_SIZE },
+  )
+  const { truckId, driverId } = values
 
-  const { trucks, drivers } = useOperationContext({ freights: false })
-
-  // Reset all filters when the competência changes
-  useEffect(() => {
-    setFilterType("all")
-    setFilterStatus("all")
-    setFilterTruckId(undefined)
-    handleDriverFilterChange(undefined)
-    setPage(1)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [competencia.mes, competencia.ano])
-
-  // Reset page when any filter changes
-  useEffect(() => {
-    setPage(1)
-  }, [filterType, filterStatus, filterTruckId, filterDriverId])
-
-  const hasVehicleFilter = Boolean(filterTruckId || filterDriverId)
-  const competenciaKey = `${competencia.ano}-${competencia.mes}`
+  const hasVehicleFilter = Boolean(truckId || driverId)
   const exportLabel = `${competencia.ano}-${String(competencia.mes).padStart(2, "0")}`
 
   const { data: cashFlow, isLoading: loadingCash, mutate: refreshCash } = useSWR(
-    ["cash-flow", competencia.mes, competencia.ano, filterTruckId, filterDriverId],
-    () => getCashFlow(competencia, filterTruckId, filterDriverId),
+    ["cash-flow", competencia.mes, competencia.ano, truckId, driverId],
+    () => getCashFlow(competencia, truckId, driverId),
     { keepPreviousData: false },
   )
 
-  const { data: entriesPage, isLoading: loadingEntries, mutate: refreshEntries } = useSWR(
-    [
-      "finance-entries",
-      filterType,
-      filterStatus,
-      page,
-      pageSize,
-      competencia.mes,
-      competencia.ano,
-      filterTruckId,
-      filterDriverId,
-    ],
-    () =>
-      listFinanceEntries(
-        page,
-        pageSize,
-        filterType === "all" ? undefined : filterType,
-        filterStatus === "all" ? undefined : filterStatus,
-        undefined,
-        competencia,
-        filterTruckId,
-        filterDriverId,
-      ),
-    { keepPreviousData: false },
+  const {
+    data: allEntries,
+    isLoading: loadingEntries,
+    error: entriesError,
+    mutate: refreshEntries,
+  } = useSWR(
+    ["finance-entries", competencia.mes, competencia.ano, truckId, driverId],
+    () => listAllFinanceEntries(competencia, truckId, driverId),
   )
-  const entries = entriesPage?.items ?? []
-  const totalEntries = entriesPage?.total ?? 0
-  const totalPages = entriesPage?.pages ?? 1
+  const entries = useMemo(() => allEntries ?? [], [allEntries])
+  const visibleEntries = useMemo(
+    () => filterFinanceEntries(entries, values.quick, values.search),
+    [entries, values.quick, values.search],
+  )
 
   const { data: launchStatus, isLoading: loadingLaunch, mutate: refreshLaunch } = useSWR(
     canAdmin ? ["fixed-launch-status", competencia.mes, competencia.ano] : null,
@@ -175,19 +165,14 @@ export function FinanceMonthHub({
     }
   }
 
-  const truckItems = trucks.map((t) => ({
-    id: t.id,
-    label: getTruckLabel(trucks, t.id) ?? `${t.plate} — ${t.model}`,
-  }))
+  function handleFilterChange(patch: Partial<FinanceFilters>) {
+    set(patch)
+    if ("driverId" in patch) onDriverFilterChange?.(patch.driverId)
+  }
 
-  const driverItems = drivers.map((d) => ({
-    id: d.id,
-    label: d.name,
-  }))
-
-  function handleDriverFilterChange(id: string | undefined) {
-    setFilterDriverId(id)
-    onDriverFilterChange?.(id)
+  function handleClear() {
+    clear()
+    onDriverFilterChange?.(undefined)
   }
 
   const receitas = cashFlow?.total_receitas ?? 0
@@ -207,55 +192,38 @@ export function FinanceMonthHub({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <CompetenciaNavigator
-            mes={competencia.mes}
-            ano={competencia.ano}
-            onPrevious={() => onShift(-1)}
-            onNext={() => onShift(1)}
-            nextDisabled={!canGoForward}
-          />
           {canAdmin && (
             <Button variant="outline" size="sm" onClick={onOpenFixedManager}>
-              <Settings2 className="mr-1.5 h-4 w-4" />
+              <Settings2 className="h-4 w-4" />
               Gastos fixos
             </Button>
           )}
         </div>
       </div>
 
-      {/* Vehicle filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <EntityFilterSelect
-          value={filterTruckId}
-          onValueChange={setFilterTruckId}
-          items={truckItems}
-          allLabel="Todos caminhões"
-          className="w-[170px]"
-          disabled={trucks.length === 0}
+      <FilterBar
+        competencia={{ ...competencia, onShift, nextDisabled: !canGoForward }}
+        search={{
+          value: values.search,
+          onChange: (search) => handleFilterChange({ search }),
+          placeholder: "Buscar descrição ou categoria...",
+        }}
+        activeCount={activeCount}
+        onClear={handleClear}
+        chips={
+          <StatusFilterChips
+            value={values.quick}
+            onChange={(quick) => handleFilterChange({ quick })}
+            chips={QUICK_CHIPS}
+          />
+        }
+      >
+        <OperationFilters
+          show={["driverId", "truckId"]}
+          values={values}
+          onChange={handleFilterChange}
         />
-        <EntityFilterSelect
-          value={filterDriverId}
-          onValueChange={handleDriverFilterChange}
-          items={driverItems}
-          allLabel="Todos motoristas"
-          className="w-[165px]"
-          disabled={drivers.length === 0}
-        />
-        {hasVehicleFilter && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              setFilterTruckId(undefined)
-              setFilterDriverId(undefined)
-            }}
-          >
-            <X className="h-3 w-3" />
-            Limpar
-          </Button>
-        )}
-      </div>
+      </FilterBar>
 
       {/* Cash-flow strip */}
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 rounded-lg border bg-muted/20 px-4 py-3 text-sm">
@@ -313,8 +281,8 @@ export function FinanceMonthHub({
           entries={entries}
           cashFlow={cashFlow}
           competencia={competencia}
-          truckId={filterTruckId}
-          driverId={filterDriverId}
+          truckId={truckId}
+          driverId={driverId}
         />
       )}
 
@@ -322,35 +290,32 @@ export function FinanceMonthHub({
         <p className="text-sm font-medium">
           Lançamentos{" "}
           <span className="font-normal text-muted-foreground">
-            ({totalEntries} neste mês{hasVehicleFilter ? ", filtrado" : ""})
+            ({visibleEntries.length}
+            {hasActive ? " com os filtros" : " neste mês"})
           </span>
         </p>
-        <FinanceEntriesTable
-          key={competenciaKey}
-          entries={entries}
-          loading={loadingEntries}
-          canAdmin={canAdmin}
-          filterType={filterType}
-          filterStatus={filterStatus}
-          onFilterTypeChange={setFilterType}
-          onFilterStatusChange={setFilterStatus}
-          onMarkPaid={canAdmin ? handleMarkPaid : undefined}
-          onEdit={canAdmin ? onEditEntry : undefined}
-          onDelete={canAdmin ? onDeleteEntry : undefined}
-          onNewEntry={canAdmin ? onNewEntry : undefined}
-          exportLabel={exportLabel}
-        />
-        {!loadingEntries && totalPages > 1 && (
-          <ListPagination
-            page={page}
-            pageSize={pageSize}
-            total={totalEntries}
-            pageSizeOptions={PAGE_SIZE_OPTIONS}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size)
-              setPage(1)
-            }}
+        {entriesError ? (
+          <QueryErrorState
+            description={
+              entriesError instanceof Error
+                ? entriesError.message
+                : "Falha ao carregar os lançamentos."
+            }
+            onRetry={() => void refreshEntries()}
+          />
+        ) : (
+          <FinanceEntriesTable
+            entries={visibleEntries}
+            loading={loadingEntries}
+            canAdmin={canAdmin}
+            hasActiveFilter={hasActive}
+            onClearFilters={handleClear}
+            pagination={pagination}
+            onMarkPaid={canAdmin ? handleMarkPaid : undefined}
+            onEdit={canAdmin ? onEditEntry : undefined}
+            onDelete={canAdmin ? onDeleteEntry : undefined}
+            onNewEntry={canAdmin ? onNewEntry : undefined}
+            exportLabel={exportLabel}
           />
         )}
       </div>

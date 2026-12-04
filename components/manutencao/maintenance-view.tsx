@@ -30,8 +30,8 @@ import {
 } from "@/components/ui/select"
 import { PageHeader } from "@/components/shared/page-header"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
-import { ListSearchField } from "@/components/shared/list-search-field"
-import { CompetenciaNavigator } from "@/components/shared/competencia-navigator"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { StatusFilterChips } from "@/components/shared/status-filter-chips"
 import { EmptyState } from "@/components/shared/empty-state"
 import { useAuth } from "@/components/providers/auth-provider"
 import {
@@ -40,8 +40,11 @@ import {
   getMaintenanceAlerts,
   listMaintenances,
 } from "@/lib/api/services/maintenance"
-import { isCompetenciaWithinLimit, shiftCompetencia } from "@/lib/format/dates"
+import { formatDateBR } from "@/lib/format/dates"
+import { matchesSearch } from "@/lib/filters/list-filters"
 import { filterTrucksForMaintenance } from "@/lib/maintenance/eligibility"
+import { useCompetencia } from "@/hooks/use-competencia"
+import { useListFilters } from "@/hooks/use-list-filters"
 import { useOperationContext } from "@/hooks/use-operation-context"
 import { getTruckLabel } from "@/lib/freight/active-trip"
 import { formatBRL } from "@/lib/format/currency"
@@ -79,8 +82,20 @@ const TYPE_LABELS: Record<MaintenanceType, string> = {
 
 function formatDate(dateStr?: string) {
   if (!dateStr) return "—"
-  return new Date(dateStr).toLocaleDateString("pt-BR")
+  return formatDateBR(dateStr)
 }
+
+type MaintenanceFilters = { search: string; status: MaintenanceStatus | "all" }
+
+const INITIAL_FILTERS: MaintenanceFilters = { search: "", status: "all" }
+
+const STATUS_CHIPS: { value: MaintenanceFilters["status"]; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "agendada", label: STATUS_LABELS.agendada },
+  { value: "em_andamento", label: STATUS_LABELS.em_andamento },
+  { value: "concluida", label: STATUS_LABELS.concluida },
+  { value: "cancelada", label: STATUS_LABELS.cancelada },
+]
 
 export function MaintenanceView() {
   const { user } = useAuth()
@@ -97,20 +112,8 @@ export function MaintenanceView() {
   const [custoDisplay, setCustoDisplay] = useState("")
   const [saving, setSaving] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
-  const [maintenanceSearch, setMaintenanceSearch] = useState("")
-  const [maintenanceStatusFilter, setMaintenanceStatusFilter] = useState<MaintenanceStatus | "all">("all")
-
-  const now = new Date()
-  const [competencia, setCompetencia] = useState({ mes: now.getMonth() + 1, ano: now.getFullYear() })
-  function handleCompetenciaShift(delta: number) {
-    setCompetencia((c) => {
-      const next = shiftCompetencia(c.mes, c.ano, delta)
-      if (delta > 0 && !isCompetenciaWithinLimit(next.mes, next.ano)) return c
-      return next
-    })
-  }
-  const nextCompetencia = shiftCompetencia(competencia.mes, competencia.ano, 1)
-  const canGoForward = isCompetenciaWithinLimit(nextCompetencia.mes, nextCompetencia.ano)
+  const { competencia, shift, canGoForward } = useCompetencia()
+  const { values: filters, set, clear, activeCount, hasActive } = useListFilters(INITIAL_FILTERS)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{
@@ -150,23 +153,12 @@ export function MaintenanceView() {
   const truckMap = useMemo(() => new Map(trucks.map((t) => [t.id, t])), [trucks])
 
   const filteredMaintenances = useMemo(() => {
-    let result = items
-    if (maintenanceStatusFilter !== "all") {
-      result = result.filter((i) => i.status === maintenanceStatusFilter)
-    }
-    if (maintenanceSearch.trim()) {
-      const q = maintenanceSearch.trim().toLowerCase()
-      result = result.filter((i) => {
-        const truck = truckMap.get(i.truck_id)
-        return (
-          (i.descricao ?? "").toLowerCase().includes(q) ||
-          (i.oficina ?? "").toLowerCase().includes(q) ||
-          (truck?.plate ?? "").toLowerCase().includes(q)
-        )
-      })
-    }
-    return result
-  }, [items, maintenanceStatusFilter, maintenanceSearch, truckMap])
+    return items.filter(
+      (i) =>
+        (filters.status === "all" || i.status === filters.status) &&
+        matchesSearch(filters.search, i.descricao, i.oficina, truckMap.get(i.truck_id)?.plate),
+    )
+  }, [items, filters, truckMap])
 
   useEffect(() => {
     if (eligibleTrucks.length === 1) setTruckId(eligibleTrucks[0].id)
@@ -509,41 +501,27 @@ export function MaintenanceView() {
         </p>
       )}
 
+      <FilterBar
+        competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
+        search={{
+          value: filters.search,
+          onChange: (search) => set({ search }),
+          placeholder: "Buscar por veículo, descrição...",
+        }}
+        activeCount={activeCount}
+        onClear={clear}
+        chips={
+          <StatusFilterChips
+            value={filters.status}
+            onChange={(status) => set({ status })}
+            chips={STATUS_CHIPS}
+          />
+        }
+      />
+
       <Card variant="glass" size="sm">
         <CardHeader className="flex-col items-start gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">Histórico de manutenções</CardTitle>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-            <CompetenciaNavigator
-              mes={competencia.mes}
-              ano={competencia.ano}
-              onPrevious={() => handleCompetenciaShift(-1)}
-              onNext={() => handleCompetenciaShift(1)}
-              nextDisabled={!canGoForward}
-            />
-            <div className="flex flex-wrap gap-1">
-              {(["all", "agendada", "em_andamento", "concluida", "cancelada"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setMaintenanceStatusFilter(s)}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    maintenanceStatusFilter === s
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground",
-                  )}
-                >
-                  {s === "all" ? "Todos" : STATUS_LABELS[s as MaintenanceStatus]}
-                </button>
-              ))}
-            </div>
-            <ListSearchField
-              value={maintenanceSearch}
-              onChange={setMaintenanceSearch}
-              placeholder="Buscar por veículo, descrição..."
-              className="w-full sm:w-56"
-            />
-          </div>
         </CardHeader>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -586,12 +564,12 @@ export function MaintenanceView() {
                   <td colSpan={canManage ? 9 : 8} className="p-0">
                     <EmptyState
                       title={
-                        maintenanceSearch || maintenanceStatusFilter !== "all"
+                        hasActive
                           ? "Nenhuma manutenção encontrada"
                           : "Nenhuma manutenção registrada"
                       }
                       description={
-                        maintenanceSearch || maintenanceStatusFilter !== "all"
+                        hasActive
                           ? "Tente ajustar a busca ou os filtros."
                           : "Agende a primeira manutenção usando o formulário acima."
                       }
@@ -698,6 +676,7 @@ export function MaintenanceView() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Confirmar ação"
+        tone={confirmAction?.status === "cancelada" ? "danger" : "primary"}
         description={
           confirmAction?.status === "em_andamento"
             ? "O veículo será marcado como em manutenção na frota e ficará indisponível para fretes."

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import useSWR, { mutate } from "swr"
@@ -15,9 +15,9 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { QueryErrorState } from "@/components/shared/query-error-state"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ListPage } from "@/components/shared/list-page"
-import { ListSearchField } from "@/components/shared/list-search-field"
 import { ListStatTile } from "@/components/shared/list-stat-tile"
-import { ListFilterBar } from "@/components/shared/list-filter-bar"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { OperationFilters } from "@/components/shared/operation-filters"
 import { ListPagination } from "@/components/shared/list-pagination"
 import { StatusFilterChips } from "@/components/shared/status-filter-chips"
 import { ClickableListCard } from "@/components/shared/clickable-list-card"
@@ -30,6 +30,7 @@ import { getEffectiveTruckStatus, TRUCK_STATUS_LABELS } from "@/lib/fleet/truck-
 import { ActiveTripLink } from "@/components/shared/active-trip-link"
 import { statusDotClass, STATUS_TONE, TRUCK_STATUS_TONE } from "@/lib/ui/status-colors"
 import { useCompetencia } from "@/hooks/use-competencia"
+import { useListFilters } from "@/hooks/use-list-filters"
 import { useOperationContext } from "@/hooks/use-operation-context"
 import { usePermission } from "@/hooks/use-permission"
 import { PERMISSIONS } from "@/lib/rbac/permissions"
@@ -43,45 +44,57 @@ const STATUS_ORDER: Array<TruckStatus | "all"> = [
   "inativo",
 ]
 
+type ListFilters = {
+  search: string
+  status: TruckStatus | "all"
+  driverId?: string
+  truckId?: string
+  clientId?: string
+}
+
+// Todas as chaves presentes: é por elas que se contam os filtros ativos.
+const INITIAL_FILTERS: ListFilters = {
+  search: "",
+  status: "all",
+  driverId: undefined,
+  truckId: undefined,
+  clientId: undefined,
+}
+
 export function FleetListView() {
   const router = useRouter()
   const canWrite = usePermission(PERMISSIONS.fleetWrite)
   const { competencia, shift, canGoForward } = useCompetencia()
-  const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState<TruckStatus | "all">("all")
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const { values, set, clear, activeCount, hasActive, pagination } = useListFilters(INITIAL_FILTERS, {
+    resetKey: `${competencia.ano}-${competencia.mes}`,
+  })
+  const { page, pageSize } = pagination
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [filterDriverId, setFilterDriverId] = useState<string | undefined>()
-
-  useEffect(() => {
-    setPage(1)
-  }, [competencia.mes, competencia.ano])
 
   const { freights } = useOperationContext({ drivers: false, trucks: false })
 
   const { data: summary, isLoading: loadingSummary, error: summaryError } = useSWR(
-    ["freights-summary-fleet", competencia.mes, competencia.ano, filterDriverId],
-    () => getFreightsSummary({ competencia, driverId: filterDriverId }),
+    ["freights-summary-fleet", competencia.mes, competencia.ano, values.driverId],
+    () => getFreightsSummary({ competencia, driverId: values.driverId }),
     { keepPreviousData: true },
   )
   const queryKey = [
     "trucks",
-    search,
+    values.search,
     page,
     pageSize,
-    statusFilter,
+    values.status,
     competencia.mes,
     competencia.ano,
-    filterDriverId,
+    values.driverId,
   ] as const
   const { data, isLoading, error, mutate: revalidate } = useSWR(queryKey, () =>
     listTrucks(page, pageSize, {
-      search: search.trim() || undefined,
-      status: statusFilter === "all" ? undefined : statusFilter,
+      search: values.search.trim() || undefined,
+      status: values.status === "all" ? undefined : values.status,
       competencia,
-      driverId: filterDriverId,
+      driverId: values.driverId,
     }),
   )
 
@@ -95,8 +108,6 @@ export function FleetListView() {
       })),
     [items, freights],
   )
-
-  const hasSearchOrStatus = statusFilter !== "all" || search.trim() !== ""
 
   async function handleDelete() {
     if (!deleteId) return
@@ -123,7 +134,7 @@ export function FleetListView() {
             canWrite && (
               <Button asChild>
                 <Link href="/dashboard/frota/novo">
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Novo caminhão
                 </Link>
               </Button>
@@ -132,7 +143,7 @@ export function FleetListView() {
         />
       }
       stats={
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <ListStatTile
             icon={TrendingUp}
             label="Faturamento bruto"
@@ -150,40 +161,29 @@ export function FleetListView() {
         </div>
       }
       toolbar={
-        <div className="space-y-3">
-          <ListFilterBar
-            variant="glass"
-            competencia={competencia}
-            onCompetenciaShift={shift}
-            nextDisabled={!canGoForward}
-            driverId={filterDriverId}
-            onDriverChange={(id) => { setFilterDriverId(id); setPage(1) }}
-            truckId={undefined}
-            onTruckChange={() => {}}
-            showTruckFilter={false}
-          />
-          <ListSearchField
-            value={search}
-            onChange={(value) => {
-              setSearch(value)
-              setPage(1)
-            }}
-            placeholder="Buscar por placa ou modelo..."
-            className="max-w-md"
-          />
-          <StatusFilterChips
-            value={statusFilter}
-            onChange={(value) => {
-              setStatusFilter(value)
-              setPage(1)
-            }}
-            chips={STATUS_ORDER.map((s) => ({
-              value: s,
-              label: s === "all" ? "Todos" : TRUCK_STATUS_LABELS[s],
-              dotClassName: s !== "all" ? statusDotClass(TRUCK_STATUS_TONE[s]) : undefined,
-            }))}
-          />
-        </div>
+        <FilterBar
+          competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
+          search={{
+            value: values.search,
+            onChange: (search) => set({ search }),
+            placeholder: "Buscar por placa ou modelo...",
+          }}
+          activeCount={activeCount}
+          onClear={clear}
+          chips={
+            <StatusFilterChips
+              value={values.status}
+              onChange={(status) => set({ status })}
+              chips={STATUS_ORDER.map((s) => ({
+                value: s,
+                label: s === "all" ? "Todos" : TRUCK_STATUS_LABELS[s],
+                dotClassName: s !== "all" ? statusDotClass(TRUCK_STATUS_TONE[s]) : undefined,
+              }))}
+            />
+          }
+        >
+          <OperationFilters show={["driverId"]} values={values} onChange={set} />
+        </FilterBar>
       }
     >
       {isLoading ? (
@@ -198,25 +198,22 @@ export function FleetListView() {
         />
       ) : items.length === 0 ? (
         <EmptyState
-          title={hasSearchOrStatus ? "Nenhum resultado" : "Frota vazia"}
+          title={hasActive ? "Nenhum resultado" : "Frota vazia"}
           description={
-            hasSearchOrStatus
+            hasActive
               ? "Nenhum caminhão encontrado com os filtros aplicados."
               : "Nenhum caminhão nesta competência."
           }
           actionLabel={
-            hasSearchOrStatus
+            hasActive
               ? "Limpar filtros"
               : canWrite
                 ? "Novo caminhão"
                 : undefined
           }
           onAction={
-            hasSearchOrStatus
-              ? () => {
-                  setSearch("")
-                  setStatusFilter("all")
-                }
+            hasActive
+              ? clear
               : canWrite
                 ? () => router.push("/dashboard/frota/novo")
                 : undefined
@@ -280,16 +277,7 @@ export function FleetListView() {
           ))}
           </div>
           {(data?.total ?? 0) > 0 ? (
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={data?.total ?? 0}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-            />
+            <ListPagination {...pagination} total={data?.total ?? 0} />
           ) : null}
         </div>
       )}

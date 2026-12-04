@@ -9,14 +9,7 @@ import { toast } from "sonner"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { FormDialog } from "@/components/shared/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -277,136 +270,125 @@ export function TruckImplementsPanel({
         </CardContent>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editing ? "Editar implemento" : "Novo implemento"}</DialogTitle>
-            <DialogDescription>
-              Informe tipo, identificação e especificações do acoplado
-            </DialogDescription>
-          </DialogHeader>
+      <FormDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        icon={Container}
+        title={editing ? "Editar implemento" : "Novo implemento"}
+        description="Informe tipo, identificação e especificações do acoplado"
+        submitLabel={editing ? "Salvar" : "Adicionar"}
+        loading={isSubmitting}
+        onSubmit={handleSubmit(onSubmit)}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="imp-name">Nome</Label>
+          <Input id="imp-name" placeholder="Ex: Carreta LS 2022" {...register("name")} />
+          {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+        </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="imp-name">Nome</Label>
-              <Input id="imp-name" placeholder="Ex: Carreta LS 2022" {...register("name")} />
-              {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
-            </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label>Tipo</Label>
+            <Select
+              value={watch("type")}
+              onValueChange={(v) => setValue("type", v as ImplementType, { shouldValidate: true })}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {IMPLEMENT_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {IMPLEMENT_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Tipo</Label>
-                <Select
-                  value={watch("type")}
-                  onValueChange={(v) => setValue("type", v as ImplementType, { shouldValidate: true })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {IMPLEMENT_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {IMPLEMENT_TYPE_LABELS[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-2">
+            <Label htmlFor="imp-plate">Placa</Label>
+            <Input id="imp-plate" placeholder="ABC1D23" {...register("plate")} />
+          </div>
+        </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="imp-plate">Placa</Label>
-                <Input id="imp-plate" placeholder="ABC1D23" {...register("plate")} />
-              </div>
-            </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="imp-brand">Marca</Label>
+            <Input id="imp-brand" placeholder="Randon" {...register("brand")} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="imp-model">Modelo</Label>
+            <Input id="imp-model" placeholder="SR BAU" {...register("model")} />
+          </div>
+        </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="imp-brand">Marca</Label>
-                <Input id="imp-brand" placeholder="Randon" {...register("brand")} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="imp-model">Modelo</Label>
-                <Input id="imp-model" placeholder="SR BAU" {...register("model")} />
-              </div>
-            </div>
+        <div className="space-y-2">
+          <Label htmlFor="imp-capacity">Capacidade (kg)</Label>
+          <Input
+            id="imp-capacity"
+            type="number"
+            min={1}
+            step={1}
+            placeholder="30000"
+            {...register("capacity_kg")}
+          />
+          {errors.capacity_kg && (
+            <p className="text-sm text-destructive">{errors.capacity_kg.message}</p>
+          )}
+        </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="imp-capacity">Capacidade (kg)</Label>
+        <div className="space-y-2">
+          <Label>Dimensões úteis (m)</Label>
+          <p className="text-xs text-muted-foreground">Comprimento × largura × altura — opcional</p>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="imp-length" className="text-xs font-normal text-muted-foreground">
+                Comprimento
+              </Label>
               <Input
-                id="imp-capacity"
+                id="imp-length"
                 type="number"
-                min={1}
-                step={1}
-                placeholder="30000"
-                {...register("capacity_kg")}
+                min={0.01}
+                step={0.01}
+                placeholder="14,6"
+                {...register("length_m")}
               />
-              {errors.capacity_kg && (
-                <p className="text-sm text-destructive">{errors.capacity_kg.message}</p>
-              )}
             </div>
-
-            <div className="space-y-2">
-              <Label>Dimensões úteis (m)</Label>
-              <p className="text-xs text-muted-foreground">Comprimento × largura × altura — opcional</p>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="space-y-1">
-                  <Label htmlFor="imp-length" className="text-xs font-normal text-muted-foreground">
-                    Comprimento
-                  </Label>
-                  <Input
-                    id="imp-length"
-                    type="number"
-                    min={0.01}
-                    step={0.01}
-                    placeholder="14,6"
-                    {...register("length_m")}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="imp-width" className="text-xs font-normal text-muted-foreground">
-                    Largura
-                  </Label>
-                  <Input
-                    id="imp-width"
-                    type="number"
-                    min={0.01}
-                    step={0.01}
-                    placeholder="2,6"
-                    {...register("width_m")}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="imp-height" className="text-xs font-normal text-muted-foreground">
-                    Altura
-                  </Label>
-                  <Input
-                    id="imp-height"
-                    type="number"
-                    min={0.01}
-                    step={0.01}
-                    placeholder="2,8"
-                    {...register("height_m")}
-                  />
-                </div>
-              </div>
-              {(errors.length_m || errors.width_m || errors.height_m) && (
-                <p className="text-sm text-destructive">
-                  {errors.length_m?.message ?? errors.width_m?.message ?? errors.height_m?.message}
-                </p>
-              )}
+            <div className="space-y-1">
+              <Label htmlFor="imp-width" className="text-xs font-normal text-muted-foreground">
+                Largura
+              </Label>
+              <Input
+                id="imp-width"
+                type="number"
+                min={0.01}
+                step={0.01}
+                placeholder="2,6"
+                {...register("width_m")}
+              />
             </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Salvando..." : editing ? "Salvar" : "Adicionar"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            <div className="space-y-1">
+              <Label htmlFor="imp-height" className="text-xs font-normal text-muted-foreground">
+                Altura
+              </Label>
+              <Input
+                id="imp-height"
+                type="number"
+                min={0.01}
+                step={0.01}
+                placeholder="2,8"
+                {...register("height_m")}
+              />
+            </div>
+          </div>
+          {(errors.length_m || errors.width_m || errors.height_m) && (
+            <p className="text-sm text-destructive">
+              {errors.length_m?.message ?? errors.width_m?.message ?? errors.height_m?.message}
+            </p>
+          )}
+        </div>
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleteId}

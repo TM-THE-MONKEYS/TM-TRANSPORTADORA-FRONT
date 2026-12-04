@@ -124,17 +124,17 @@ export function FinanceView() {
         description="Ledger mensal: despesas, receitas e gastos fixos em um só lugar."
         actions={
           canAdmin ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setPaymentSheetOpen(true)}
               >
-                <Wallet className="mr-1.5 h-4 w-4" />
+                <Wallet className="h-4 w-4" />
                 Fechamento
               </Button>
               <Button size="sm" onClick={() => setEntryDialog({ open: true })}>
-                <Plus className="mr-1.5 h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 Novo lançamento
               </Button>
               <Button

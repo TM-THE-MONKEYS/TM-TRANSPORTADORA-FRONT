@@ -6,6 +6,7 @@ import {
   useReactTable,
   getCoreRowModel,
   getSortedRowModel,
+  getPaginationRowModel,
   flexRender,
   type ColumnDef,
   type SortingState,
@@ -34,18 +35,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ListSearchField } from "@/components/shared/list-search-field"
+import { ListPagination } from "@/components/shared/list-pagination"
 import { EmptyState } from "@/components/shared/empty-state"
 import { useTableDensity } from "@/hooks/use-table-density"
 import {
   financeEntryOriginLabel,
   resolveFinanceEntryOrigin,
 } from "@/lib/finance/entry-origin"
+import { effectiveStatus } from "@/lib/finance/entry-filters"
 import { formatBRL } from "@/lib/format/currency"
-import { formatDateBR, parseLocalDate } from "@/lib/format/dates"
+import { formatDateBR } from "@/lib/format/dates"
 import { SEMANTIC } from "@/lib/ui/status-colors"
 import { cn } from "@/lib/utils"
-import type { FinanceEntry, FinanceEntryStatus, FinanceEntryType } from "@/types"
+import type { FinanceEntry, FinanceEntryStatus } from "@/types"
 
 const STATUS_BADGE: Record<
   FinanceEntryStatus,
@@ -55,22 +57,6 @@ const STATUS_BADGE: Record<
   pago: { label: "Pago", variant: "secondary" },
   cancelado: { label: "Cancelado", variant: "destructive" },
   vencido: { label: "Vencido", variant: "destructive" },
-}
-
-type QuickFilter = "all" | "despesa" | "receita" | "pendente" | "pago" | "vencido"
-
-export function effectiveStatus(entry: {
-  status: FinanceEntryStatus
-  data_vencimento?: string | null
-}): FinanceEntryStatus {
-  if (
-    entry.status === "pendente" &&
-    entry.data_vencimento &&
-    parseLocalDate(entry.data_vencimento) < new Date(new Date().toDateString())
-  ) {
-    return "vencido"
-  }
-  return entry.status
 }
 
 function exportEntriesToCSV(rows: FinanceEntry[], filename: string) {
@@ -105,10 +91,14 @@ interface FinanceEntriesTableProps {
   entries: FinanceEntry[]
   loading?: boolean
   canAdmin?: boolean
-  filterType: FinanceEntryType | "all"
-  filterStatus: FinanceEntryStatus | "all"
-  onFilterTypeChange: (v: FinanceEntryType | "all") => void
-  onFilterStatusChange: (v: FinanceEntryStatus | "all") => void
+  hasActiveFilter: boolean
+  onClearFilters: () => void
+  pagination: {
+    page: number
+    pageSize: number
+    onPageChange: (page: number) => void
+    onPageSizeChange: (size: number) => void
+  }
   onMarkPaid?: (entry: FinanceEntry) => void
   onEdit?: (entry: FinanceEntry) => void
   onDelete?: (entry: FinanceEntry) => void
@@ -117,81 +107,27 @@ interface FinanceEntriesTableProps {
   exportLabel?: string
 }
 
-const CHIPS: { id: QuickFilter; label: string }[] = [
-  { id: "all", label: "Todos" },
-  { id: "despesa", label: "Despesas" },
-  { id: "receita", label: "Receitas" },
-  { id: "pendente", label: "Pendentes" },
-  { id: "pago", label: "Pagos" },
-  { id: "vencido", label: "Vencidos" },
-]
+const PAGE_SIZE_OPTIONS = [25, 50, 100]
 
 export function FinanceEntriesTable({
   entries,
   loading,
   canAdmin,
-  filterType,
-  filterStatus,
-  onFilterTypeChange,
-  onFilterStatusChange,
+  hasActiveFilter,
+  onClearFilters,
+  pagination,
   onMarkPaid,
   onEdit,
   onDelete,
   onNewEntry,
   exportLabel = "extrato",
 }: FinanceEntriesTableProps) {
-  const [search, setSearch] = useState("")
-  const [vencidoFilter, setVencidoFilter] = useState(false)
   const [sorting, setSorting] = useState<SortingState>([{ id: "data", desc: true }])
   const [density, toggleDensity] = useTableDensity()
 
-  function activeChip(): QuickFilter {
-    if (vencidoFilter) return "vencido"
-    if (filterType === "despesa" && filterStatus === "all") return "despesa"
-    if (filterType === "receita" && filterStatus === "all") return "receita"
-    if (filterType === "all" && filterStatus === "pendente") return "pendente"
-    if (filterType === "all" && filterStatus === "pago") return "pago"
-    return "all"
-  }
-
-  function setQuick(next: QuickFilter) {
-    if (next === "vencido") {
-      onFilterTypeChange("all")
-      onFilterStatusChange("all")
-      setVencidoFilter(true)
-      return
-    }
-    setVencidoFilter(false)
-    switch (next) {
-      case "all":      onFilterTypeChange("all");      onFilterStatusChange("all");      break
-      case "despesa":  onFilterTypeChange("despesa");  onFilterStatusChange("all");      break
-      case "receita":  onFilterTypeChange("receita");  onFilterStatusChange("all");      break
-      case "pendente": onFilterTypeChange("all");      onFilterStatusChange("pendente"); break
-      case "pago":     onFilterTypeChange("all");      onFilterStatusChange("pago");     break
-    }
-  }
-
-  const quick = activeChip()
-
-  const filteredEntries = useMemo(() => {
-    let result = entries
-    if (vencidoFilter) {
-      result = result.filter((e) => effectiveStatus(e) === "vencido")
-    }
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      result = result.filter(
-        (e) =>
-          (e.descricao ?? "").toLowerCase().includes(q) ||
-          (e.categoria ?? "").toLowerCase().includes(q),
-      )
-    }
-    return result
-  }, [entries, vencidoFilter, search])
-
   const handleExport = useCallback(() => {
-    exportEntriesToCSV(filteredEntries, `financeiro-${exportLabel}.csv`)
-  }, [filteredEntries, exportLabel])
+    exportEntriesToCSV(entries, `financeiro-${exportLabel}.csv`)
+  }, [entries, exportLabel])
 
   const columns = useMemo<ColumnDef<FinanceEntry>[]>(() => {
     const base: ColumnDef<FinanceEntry>[] = [
@@ -338,50 +274,30 @@ export function FinanceEntriesTable({
     ]
   }, [canAdmin, onMarkPaid, onEdit, onDelete])
 
+  // Excluir o último item da página não pode deixar a tabela vazia.
+  const lastPage = Math.max(1, Math.ceil(entries.length / pagination.pageSize))
+  const pageIndex = Math.min(pagination.page, lastPage) - 1
+
   const table = useReactTable({
-    data: filteredEntries,
+    data: entries,
     columns,
-    state: { sorting },
+    state: { sorting, pagination: { pageIndex, pageSize: pagination.pageSize } },
+    autoResetPageIndex: false,
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
   })
 
   const colCount = canAdmin ? 8 : 7
-  const isEmpty = !loading && filteredEntries.length === 0
-  const hasActiveFilter = search.trim() !== "" || vencidoFilter
+  const isEmpty = !loading && entries.length === 0
   const rowPadding = density === "compact" ? "px-3 py-1.5" : "px-3 py-2.5"
   const headPadding = density === "compact" ? "px-3 py-2" : "px-3 py-2.5"
 
   return (
     <div className="space-y-3">
-      {/* Chips + busca + botões */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
-          {CHIPS.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              onClick={() => setQuick(chip.id)}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                quick === chip.id
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground",
-              )}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <ListSearchField
-            value={search}
-            onChange={setSearch}
-            placeholder="Buscar descrição ou categoria..."
-            className="w-full sm:w-64"
-          />
-          {canAdmin && filteredEntries.length > 0 && (
+      <div className="flex items-center justify-end gap-2">
+          {canAdmin && entries.length > 0 && (
             <Button
               variant="outline"
               size="icon"
@@ -411,12 +327,11 @@ export function FinanceEntriesTable({
               + Lançamento
             </Button>
           )}
-        </div>
       </div>
 
       {/* Tabela desktop */}
       {(loading || !isEmpty) && (
-        <div className="hidden overflow-x-auto rounded-lg border sm:block">
+        <div className="glass hidden overflow-x-auto sm:block">
           <table className="w-full text-sm">
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
@@ -610,12 +525,22 @@ export function FinanceEntriesTable({
         </div>
       )}
 
+      {!loading && entries.length > Math.min(...PAGE_SIZE_OPTIONS) && (
+        <ListPagination
+          {...pagination}
+          total={entries.length}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+        />
+      )}
+
       {/* Empty state */}
       {isEmpty &&
         (hasActiveFilter ? (
           <EmptyState
             title="Nenhum lançamento encontrado"
             description="Tente ajustar a busca ou os filtros para encontrar o que procura."
+            actionLabel="Limpar filtros"
+            onAction={onClearFilters}
           />
         ) : (
           <EmptyState

@@ -18,7 +18,7 @@ import { ToggleTheme } from "@/components/ui/toggle-theme"
 import { useAuth } from "@/components/providers/auth-provider"
 import { getDefaultHomeRoute } from "@/lib/rbac/permissions"
 import { getUserRoleLabel } from "@/lib/navigation/user-role-labels"
-import { siteConfig } from "@/lib/site-config"
+import { accountBrand, siteConfig } from "@/lib/site-config"
 
 function subscribeNoop() {
   return () => {}
@@ -43,12 +43,12 @@ export function AppHeader() {
       : siteConfig.branding.navbarLogo
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-chrome/95 text-chrome-foreground shadow-[0_1px_0_0_color-mix(in_oklch,var(--primary)_10%,transparent)] backdrop-blur supports-[backdrop-filter]:bg-chrome/85">
+    <header className="text-chrome-foreground">
       <div className="flex h-14 items-center gap-3 px-4 md:gap-4 md:px-6">
         <Link
           href={homeRoute}
-          className="flex shrink-0 items-center gap-2.5"
-          aria-label={siteConfig.branding.navbarLogoAlt}
+          className="flex min-w-0 shrink items-center gap-2.5"
+          title={accountBrand(user?.tenant?.nome)}
         >
           <Image
             src={logoSrc}
@@ -58,8 +58,20 @@ export function AppHeader() {
             className="h-9 w-9 object-contain"
             priority
           />
-          <span className="hidden text-sm font-semibold tracking-tight sm:inline sm:text-base">
-            {siteConfig.navbarBrand}
+          <span className="flex min-w-0 items-baseline gap-1.5 text-sm font-semibold tracking-tight sm:text-base">
+            <span className="hidden sm:inline">{siteConfig.company}</span>
+            {user?.tenant?.nome ? (
+              <>
+                <span aria-hidden className="hidden text-muted-foreground/60 sm:inline">
+                  |
+                </span>
+                <span className="max-w-[11rem] truncate sm:max-w-[18rem]" title={user.tenant.nome}>
+                  {user.tenant.nome}
+                </span>
+              </>
+            ) : (
+              <span className="sm:hidden">{siteConfig.company}</span>
+            )}
           </span>
         </Link>
 

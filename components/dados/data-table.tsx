@@ -12,7 +12,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table"
 import { ArrowDown, ArrowUp, ArrowUpDown, AlignJustify, AlignCenter } from "lucide-react"
-import { Input } from "@/components/ui/input"
+import { ListSearchField } from "@/components/shared/list-search-field"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ListPagination, DEFAULT_LIST_PAGE_SIZE_OPTIONS } from "@/components/shared/list-pagination"
@@ -80,11 +80,11 @@ export function DataTable<T>({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Input
+        <ListSearchField
           placeholder={filterPlaceholder}
           value={globalFilter}
-          onChange={(e) => setGlobalFilter(e.target.value)}
-          className="max-w-sm"
+          onChange={setGlobalFilter}
+          className="w-full max-w-sm"
         />
         <Button
           type="button"
@@ -102,7 +102,7 @@ export function DataTable<T>({
         </Button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (

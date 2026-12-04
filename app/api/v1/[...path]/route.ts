@@ -7,31 +7,17 @@ import {
   clearAuthCookies,
   setAuthCookies,
 } from "@/lib/auth/session-cookies"
+import { refreshSession } from "@/lib/auth/refresh-session"
 
 export const runtime = "nodejs"
 
 type RouteCtx = { params: Promise<{ path: string[] }> }
 
-async function tryRefresh(refresh: string): Promise<{
-  access: string
-  refresh: string
-} | null> {
-  const base = backendApiBase()
-  if (!base) return null
-  const res = await fetch(`${base}/api/v1/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ refresh_token: refresh }),
-    cache: "no-store",
-  })
-  if (!res.ok) return null
-  const data = (await res.json()) as {
-    tokens: { access_token: string; refresh_token: string }
-  }
-  return {
-    access: data.tokens.access_token,
-    refresh: data.tokens.refresh_token,
-  }
+function unavailable(): NextResponse {
+  return NextResponse.json(
+    { detail: "Serviço temporariamente indisponível. Tente novamente." },
+    { status: 503 },
+  )
 }
 
 async function proxy(request: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
@@ -46,7 +32,7 @@ async function proxy(request: NextRequest, ctx: RouteCtx): Promise<NextResponse>
   const target = `${base}/api/v1/${suffix}${search}`
 
   const jar = await cookies()
-  let access = jar.get(ACCESS_COOKIE)?.value ?? null
+  const access = jar.get(ACCESS_COOKIE)?.value ?? null
   const refresh = jar.get(REFRESH_COOKIE)?.value ?? null
 
   const headers = new Headers()
@@ -75,14 +61,20 @@ async function proxy(request: NextRequest, ctx: RouteCtx): Promise<NextResponse>
 
   // Uma tentativa de refresh se access expirou.
   if (upstream.status === 401 && refresh) {
-    const rotated = await tryRefresh(refresh)
-    if (rotated) {
-      access = rotated.access
-      upstream = await forward(access)
-      const out = new NextResponse(upstream.body, {
-        status: upstream.status,
-        headers: filterResponseHeaders(upstream.headers),
-      })
+    const rotated = await refreshSession(refresh)
+    if (rotated.kind === "unavailable") return unavailable()
+    if (rotated.kind === "ok") {
+      let out: NextResponse
+      try {
+        upstream = await forward(rotated.access)
+        out = new NextResponse(upstream.body, {
+          status: upstream.status,
+          headers: filterResponseHeaders(upstream.headers),
+        })
+      } catch {
+        // O token já rotacionou: sem gravar o novo, a sessão se perderia.
+        out = unavailable()
+      }
       setAuthCookies(out, rotated.access, rotated.refresh)
       return out
     }

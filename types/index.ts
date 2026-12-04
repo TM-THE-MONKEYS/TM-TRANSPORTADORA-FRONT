@@ -46,6 +46,16 @@ export interface AuthUser {
   permissions: string[]
   /** Senha provisória — exige troca no primeiro acesso. */
   must_change_password?: boolean
+  /** Conta (empresa) do usuário. Só exibição: o tenant real vem do token no backend. */
+  tenant?: AuthTenant | null
+  /** Nome da aplicação informado pela API ("No Trecho"). */
+  product_name?: string
+}
+
+export interface AuthTenant {
+  id: string
+  nome: string
+  slug: string
 }
 
 export interface AuthTokens {

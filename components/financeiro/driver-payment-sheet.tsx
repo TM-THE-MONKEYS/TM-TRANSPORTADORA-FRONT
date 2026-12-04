@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { AlertTriangle, CheckCircle2, User2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { CompetenciaNavigator } from "@/components/shared/competencia-navigator"
 import { EntityFilterSelect } from "@/components/shared/entity-filter-select"
@@ -324,10 +324,10 @@ export function DriverPaymentSheet({
       >
         {/* Header */}
         <div className="border-b px-6 py-4 pr-12">
-          <h2 className="text-lg font-semibold">Fechamento de Comissões</h2>
-          <p className="text-sm text-muted-foreground">
+          <SheetTitle className="text-lg font-semibold tracking-tight">Fechamento de Comissões</SheetTitle>
+          <SheetDescription className="text-sm text-muted-foreground">
             Confira e marque como pagas as comissões por carga de cada motorista.
-          </p>
+          </SheetDescription>
         </div>
 
         {/* Filters */}

@@ -15,8 +15,8 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { QueryErrorState } from "@/components/shared/query-error-state"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { ListPage } from "@/components/shared/list-page"
-import { ListSearchField } from "@/components/shared/list-search-field"
-import { ListFilterBar } from "@/components/shared/list-filter-bar"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { OperationFilters } from "@/components/shared/operation-filters"
 import { ListPagination } from "@/components/shared/list-pagination"
 import { StatusFilterChips } from "@/components/shared/status-filter-chips"
 import { ClickableListCard } from "@/components/shared/clickable-list-card"
@@ -32,6 +32,7 @@ import { formatDateBR } from "@/lib/format/dates"
 import { findActiveFreightByDriver } from "@/lib/freight/active-trip"
 import { ActiveTripLink } from "@/components/shared/active-trip-link"
 import { DRIVER_STATUS_TONE, statusDotClass } from "@/lib/ui/status-colors"
+import { useListFilters } from "@/hooks/use-list-filters"
 import { useOperationContext } from "@/hooks/use-operation-context"
 import { usePermission } from "@/hooks/use-permission"
 import { PERMISSIONS } from "@/lib/rbac/permissions"
@@ -130,30 +131,42 @@ function DriverCard({
   )
 }
 
+type ListFilters = {
+  search: string
+  status: DriverStatus | "all"
+  driverId?: string
+  truckId?: string
+  clientId?: string
+}
+
+// Todas as chaves presentes: é por elas que se contam os filtros ativos.
+const INITIAL_FILTERS: ListFilters = {
+  search: "",
+  status: "all",
+  driverId: undefined,
+  truckId: undefined,
+  clientId: undefined,
+}
+
 export function DriversListView() {
   const router = useRouter()
   const canWrite = usePermission(PERMISSIONS.driversWrite)
-  const [search, setSearch] = useState("")
-  const [statusFilter, setStatusFilter] = useState<DriverStatus | "all">("all")
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const { values, set, clear, activeCount, hasActive, pagination } = useListFilters(INITIAL_FILTERS)
+  const { page, pageSize } = pagination
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const [filterTruckId, setFilterTruckId] = useState<string | undefined>()
 
   const { data, isLoading, error, mutate: revalidate } = useSWR(
-    ["drivers", page, pageSize, search, statusFilter, filterTruckId],
+    ["drivers", page, pageSize, values.search, values.status, values.truckId],
     () =>
       listDrivers(page, pageSize, {
-        search: search.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        truckId: filterTruckId,
+        search: values.search.trim() || undefined,
+        status: values.status === "all" ? undefined : values.status,
+        truckId: values.truckId,
       }),
   )
 
   const items = data?.items ?? []
-  const hasSearchOrStatus = statusFilter !== "all" || search.trim() !== ""
-
   async function handleDelete() {
     if (!deleteId) return
     setDeleting(true)
@@ -179,7 +192,7 @@ export function DriversListView() {
             canWrite ? (
               <Button asChild>
                 <Link href="/dashboard/motoristas/novo">
-                  <Plus className="mr-2 h-4 w-4" />
+                  <Plus className="h-4 w-4" />
                   Novo motorista
                 </Link>
               </Button>
@@ -188,38 +201,28 @@ export function DriversListView() {
         />
       }
       toolbar={
-        <div className="space-y-3">
-          <ListFilterBar
-            variant="glass"
-            driverId={undefined}
-            onDriverChange={() => {}}
-            truckId={filterTruckId}
-            onTruckChange={(id) => { setFilterTruckId(id); setPage(1) }}
-            showDriverFilter={false}
-            showCompetencia={false}
-          />
-          <ListSearchField
-            value={search}
-            onChange={(value) => {
-              setSearch(value)
-              setPage(1)
-            }}
-            placeholder="Buscar por nome, CNH ou CPF..."
-            className="max-w-md"
-          />
-          <StatusFilterChips
-            value={statusFilter}
-            onChange={(value) => {
-              setStatusFilter(value)
-              setPage(1)
-            }}
-            chips={STATUS_ORDER.map((s) => ({
-              value: s,
-              label: s === "all" ? "Todos" : DRIVER_STATUS_LABELS[s],
-              dotClassName: s !== "all" ? statusDotClass(DRIVER_STATUS_TONE[s]) : undefined,
-            }))}
-          />
-        </div>
+        <FilterBar
+          search={{
+            value: values.search,
+            onChange: (search) => set({ search }),
+            placeholder: "Buscar por nome, CNH ou CPF...",
+          }}
+          activeCount={activeCount}
+          onClear={clear}
+          chips={
+            <StatusFilterChips
+              value={values.status}
+              onChange={(status) => set({ status })}
+              chips={STATUS_ORDER.map((s) => ({
+                value: s,
+                label: s === "all" ? "Todos" : DRIVER_STATUS_LABELS[s],
+                dotClassName: s !== "all" ? statusDotClass(DRIVER_STATUS_TONE[s]) : undefined,
+              }))}
+            />
+          }
+        >
+          <OperationFilters show={["truckId"]} values={values} onChange={set} />
+        </FilterBar>
       }
     >
       {isLoading ? (
@@ -234,25 +237,22 @@ export function DriversListView() {
         />
       ) : items.length === 0 ? (
         <EmptyState
-          title={hasSearchOrStatus ? "Nenhum resultado" : "Sem motoristas"}
+          title={hasActive ? "Nenhum resultado" : "Sem motoristas"}
           description={
-            hasSearchOrStatus
+            hasActive
               ? "Nenhum motorista encontrado com os filtros aplicados."
               : "Cadastre o primeiro motorista para começar."
           }
           actionLabel={
-            hasSearchOrStatus
+            hasActive
               ? "Limpar filtros"
               : canWrite
                 ? "Novo motorista"
                 : undefined
           }
           onAction={
-            hasSearchOrStatus
-              ? () => {
-                  setSearch("")
-                  setStatusFilter("all")
-                }
+            hasActive
+              ? clear
               : canWrite
                 ? () => router.push("/dashboard/motoristas/novo")
                 : undefined
@@ -266,16 +266,7 @@ export function DriversListView() {
             ))}
           </div>
           {(data?.total ?? 0) > 0 ? (
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={data?.total ?? 0}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-            />
+            <ListPagination {...pagination} total={data?.total ?? 0} />
           ) : null}
         </div>
       )}

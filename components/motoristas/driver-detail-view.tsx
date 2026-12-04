@@ -32,7 +32,6 @@ import {
 } from "@/components/motoristas/driver-account-dialogs"
 import { DriverDocumentsPanel } from "@/components/motoristas/driver-documents-panel"
 import { ProvisionalPasswordDialog } from "@/components/motoristas/provisional-password-dialog"
-import { SignaturePad } from "@/components/motoristas/signature-pad"
 import { useAuth } from "@/components/providers/auth-provider"
 import { deleteDriverAccount, getDriver } from "@/lib/api/services/drivers"
 import { deleteDriverWithAccount } from "@/lib/motoristas/delete-driver-account"
@@ -310,10 +309,9 @@ export function DriverDetailView({ id }: { id: string }) {
       {activeTrip && <ActiveTripLink freight={activeTrip} />}
 
       <Tabs defaultValue="dados" className="space-y-4">
-        <TabsList className="grid w-full max-w-md grid-cols-3">
+        <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="dados">Dados</TabsTrigger>
           <TabsTrigger value="documentos">Documentos</TabsTrigger>
-          <TabsTrigger value="assinatura">Assinatura</TabsTrigger>
         </TabsList>
 
         <TabsContent value="dados">
@@ -341,17 +339,6 @@ export function DriverDetailView({ id }: { id: string }) {
 
         <TabsContent value="documentos">
           <DriverDocumentsPanel driverId={id} canWrite={canWrite} />
-        </TabsContent>
-
-        <TabsContent value="assinatura">
-          <Card variant="glass" size="sm">
-            <CardHeader>
-              <CardTitle>Assinatura digital</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SignaturePad onSave={() => toast.success("Assinatura salva (mock)")} />
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
 

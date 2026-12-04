@@ -109,9 +109,29 @@ export async function listFinanceEntries(
   const res = await apiRequest<Paginated<FinanceEntry>>(`/finance?${qs}`, { auth: true })
   if (competencia) {
     const items = res.items.filter((e) => entryInCompetencia(e, competencia))
-    return { ...res, items, total: items.length }
+    return { ...res, items }
   }
   return res
+}
+
+const MAX_ENTRY_PAGES = 50
+
+/** Todos os lançamentos da competência: busca, chips, gráfico e CSV olham o mês inteiro. */
+export async function listAllFinanceEntries(
+  competencia: { mes: number; ano: number },
+  truckId?: string,
+  driverId?: string,
+): Promise<FinanceEntry[]> {
+  // A API não desempata a ordenação: um item pode repetir entre páginas.
+  const all = new Map<string, FinanceEntry>()
+  for (let page = 1; page <= MAX_ENTRY_PAGES; page++) {
+    const res = await listFinanceEntries(
+      page, 100, undefined, undefined, undefined, competencia, truckId, driverId,
+    )
+    for (const entry of res.items) all.set(entry.id, entry)
+    if (page >= res.pages) return [...all.values()]
+  }
+  throw new Error("Há lançamentos demais nesta competência para exibir de uma vez.")
 }
 
 export async function listFinanceByFreight(
@@ -236,7 +256,7 @@ export async function createFinanceEntry(
   if (shouldUseMocks()) {
     const entry: FinanceEntry = {
       ...data,
-      id: `fin-${Date.now()}`,
+      id: `fin-${crypto.randomUUID()}`,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }

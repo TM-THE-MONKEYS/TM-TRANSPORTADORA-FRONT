@@ -4,15 +4,9 @@ import { useEffect } from "react"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { CalendarClock } from "lucide-react"
 import { toast } from "sonner"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { FormDialog } from "@/components/shared/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -24,7 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { Button } from "@/components/ui/button"
 import {
   FIXED_EXPENSE_CATEGORIES,
   FREQUENCY_LABELS,
@@ -174,203 +167,187 @@ export function FixedExpenseDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Editar gasto fixo" : "Novo gasto fixo"}</DialogTitle>
-          <DialogDescription>
-            Gastos fixos representam despesas recorrentes. Opcionalmente defina parcelas para
-            encerrar após X meses.
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={CalendarClock}
+      title={isEdit ? "Editar gasto fixo" : "Novo gasto fixo"}
+      description="Despesa recorrente. Opcionalmente, defina parcelas para encerrar após X meses."
+      submitLabel={isEdit ? "Salvar alterações" : "Criar gasto fixo"}
+      loading={isSubmitting}
+      onSubmit={handleSubmit(onSubmit)}
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor="fx-nome">Nome *</Label>
+        <Input
+          id="fx-nome"
+          placeholder="Ex: Aluguel do galpão"
+          {...register("nome")}
+          className={cn(errors.nome && "border-destructive")}
+        />
+        {errors.nome && (
+          <p className="text-xs text-destructive">{errors.nome.message}</p>
+        )}
+      </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="fx-nome">Nome *</Label>
-            <Input
-              id="fx-nome"
-              placeholder="Ex: Aluguel do galpão"
-              {...register("nome")}
-              className={cn(errors.nome && "border-destructive")}
-            />
-            {errors.nome && (
-              <p className="text-xs text-destructive">{errors.nome.message}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="fx-categoria">Categoria</Label>
+          <Controller
+            control={control}
+            name="categoria"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="fx-categoria">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FIXED_EXPENSE_CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </div>
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="fx-frequencia">Recorrência</Label>
+          <Controller
+            control={control}
+            name="frequencia"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="fx-frequencia">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(FREQUENCY_LABELS).map(([v, l]) => (
+                    <SelectItem key={v} value={v}>
+                      {l}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </div>
+      </div>
 
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="fx-valor">Valor (R$) *</Label>
+          <Input
+            id="fx-valor"
+            type="number"
+            min={0}
+            step={0.01}
+            placeholder="0,00"
+            {...register("valor")}
+            className={cn(errors.valor && "border-destructive")}
+          />
+          {errors.valor && (
+            <p className="text-xs text-destructive">{errors.valor.message}</p>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="fx-dia">Dia de vencimento</Label>
+          <Input
+            id="fx-dia"
+            type="number"
+            min={1}
+            max={31}
+            placeholder="Ex: 10"
+            {...register("dia_vencimento")}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+        <div className="flex items-center gap-3">
+          <Controller
+            control={control}
+            name="duracao_limitada"
+            render={({ field }) => (
+              <Checkbox
+                id="fx-duracao"
+                checked={field.value}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+              />
+            )}
+          />
+          <Label htmlFor="fx-duracao" className="cursor-pointer font-normal">
+            Duração limitada (parcelas/meses)
+          </Label>
+        </div>
+
+        {duracaoLimitada && (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="fx-categoria">Categoria</Label>
-              <Controller
-                control={control}
-                name="categoria"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="fx-categoria">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {FIXED_EXPENSE_CATEGORIES.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="fx-frequencia">Recorrência</Label>
-              <Controller
-                control={control}
-                name="frequencia"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="fx-frequencia">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(FREQUENCY_LABELS).map(([v, l]) => (
-                        <SelectItem key={v} value={v}>
-                          {l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="fx-valor">Valor (R$) *</Label>
+              <Label htmlFor="fx-parcelas">Nº de parcelas *</Label>
               <Input
-                id="fx-valor"
-                type="number"
-                min={0}
-                step={0.01}
-                placeholder="0,00"
-                {...register("valor")}
-                className={cn(errors.valor && "border-destructive")}
-              />
-              {errors.valor && (
-                <p className="text-xs text-destructive">{errors.valor.message}</p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="fx-dia">Dia de vencimento</Label>
-              <Input
-                id="fx-dia"
+                id="fx-parcelas"
                 type="number"
                 min={1}
-                max={31}
-                placeholder="Ex: 10"
-                {...register("dia_vencimento")}
+                max={360}
+                placeholder="Ex: 12"
+                {...register("total_parcelas")}
+                className={cn(errors.total_parcelas && "border-destructive")}
               />
-            </div>
-          </div>
-
-          <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-            <div className="flex items-center gap-3">
-              <Controller
-                control={control}
-                name="duracao_limitada"
-                render={({ field }) => (
-                  <Checkbox
-                    id="fx-duracao"
-                    checked={field.value}
-                    onCheckedChange={(checked) => field.onChange(checked === true)}
-                  />
-                )}
-              />
-              <Label htmlFor="fx-duracao" className="cursor-pointer font-normal">
-                Duração limitada (parcelas/meses)
-              </Label>
-            </div>
-
-            {duracaoLimitada && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="fx-parcelas">Nº de parcelas *</Label>
-                  <Input
-                    id="fx-parcelas"
-                    type="number"
-                    min={1}
-                    max={360}
-                    placeholder="Ex: 12"
-                    {...register("total_parcelas")}
-                    className={cn(errors.total_parcelas && "border-destructive")}
-                  />
-                  {errors.total_parcelas && (
-                    <p className="text-xs text-destructive">
-                      {errors.total_parcelas.message}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="fx-inicio">Início da vigência</Label>
-                  <Input
-                    id="fx-inicio"
-                    type="date"
-                    {...register("data_inicio")}
-                  />
-                </div>
-              </div>
-            )}
-
-            {duracaoLimitada && (
-              <p className="text-xs text-muted-foreground">
-                Após {totalParcelas || "X"} mês(es), o gasto fixo encerra automaticamente
-                {isEdit && item?.parcelas_lancadas
-                  ? ` (${item.parcelas_lancadas} parcela(s) já lançada(s)).`
-                  : "."}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="fx-obs">Observação</Label>
-            <Textarea
-              id="fx-obs"
-              placeholder="Notas adicionais (opcional)"
-              {...register("observacao")}
-              rows={2}
-            />
-          </div>
-
-          <div className="flex items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
-            <Controller
-              control={control}
-              name="ativo"
-              render={({ field }) => (
-                <Checkbox
-                  id="fx-ativo"
-                  checked={field.value}
-                  onCheckedChange={(checked) => field.onChange(checked === true)}
-                />
+              {errors.total_parcelas && (
+                <p className="text-xs text-destructive">
+                  {errors.total_parcelas.message}
+                </p>
               )}
-            />
-            <Label htmlFor="fx-ativo" className="cursor-pointer font-normal">
-              Gasto ativo (aparece nos totais e pode ser lançado)
-            </Label>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fx-inicio">Início da vigência</Label>
+              <Input
+                id="fx-inicio"
+                type="date"
+                {...register("data_inicio")}
+              />
+            </div>
           </div>
+        )}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? "Salvando..."
-                : isEdit
-                  ? "Salvar alterações"
-                  : "Criar gasto fixo"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        {duracaoLimitada && (
+          <p className="text-xs text-muted-foreground">
+            Após {totalParcelas || "X"} mês(es), o gasto fixo encerra automaticamente
+            {isEdit && item?.parcelas_lancadas
+              ? ` (${item.parcelas_lancadas} parcela(s) já lançada(s)).`
+              : "."}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="fx-obs">Observação</Label>
+        <Textarea
+          id="fx-obs"
+          placeholder="Notas adicionais (opcional)"
+          {...register("observacao")}
+          rows={2}
+        />
+      </div>
+
+      <div className="flex items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+        <Controller
+          control={control}
+          name="ativo"
+          render={({ field }) => (
+            <Checkbox
+              id="fx-ativo"
+              checked={field.value}
+              onCheckedChange={(checked) => field.onChange(checked === true)}
+            />
+          )}
+        />
+        <Label htmlFor="fx-ativo" className="cursor-pointer font-normal">
+          Gasto ativo (aparece nos totais e pode ser lançado)
+        </Label>
+      </div>
+    </FormDialog>
   )
 }

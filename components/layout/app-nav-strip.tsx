@@ -19,10 +19,10 @@ export function AppNavStrip() {
 
   return (
     <nav
-      className="overflow-x-auto border-b border-border/60 bg-chrome/90 text-chrome-foreground [scrollbar-width:none] backdrop-blur supports-[backdrop-filter]:bg-chrome/80 [&::-webkit-scrollbar]:hidden"
+      className="overflow-x-auto border-t border-border/50 text-chrome-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="Módulos"
     >
-      <div className="flex h-11 min-w-max items-center gap-0.5 px-4 md:px-6">
+      <div className="flex h-12 min-w-max items-center gap-1 px-4 md:px-6">
         {routes.map((route) => (
           <NavStripItem
             key={route.href}
@@ -51,10 +51,13 @@ function NavStripItem({
     <Link
       href={href}
       className={cn(
-        "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors",
-        "hover:text-foreground",
-        active ? "font-medium text-primary" : "font-normal text-muted-foreground",
+        "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        active
+          ? "liquid-control bg-primary/10 font-medium text-[color-mix(in_oklab,var(--primary)_60%,var(--foreground))]"
+          : "text-foreground/85 hover:bg-foreground/5 hover:text-foreground",
       )}
+      aria-current={active ? "page" : undefined}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {label}

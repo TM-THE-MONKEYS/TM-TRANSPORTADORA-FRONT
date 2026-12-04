@@ -6,6 +6,7 @@ import { DashboardRouteGuard } from "@/components/layout/dashboard-route-guard"
 import { DashboardShell } from "@/components/layout/dashboard-shell"
 import { MustChangePasswordGuard } from "@/components/auth/must-change-password-guard"
 import { useAuth } from "@/components/providers/auth-provider"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
 async function clearStaleSessionCookie() {
@@ -17,15 +18,27 @@ async function clearStaleSessionCookie() {
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { isReady, isAuthenticated } = useAuth()
+  const { isReady, isAuthenticated, isUnavailable, retrySession } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!isReady || isAuthenticated) return
+    if (!isReady || isAuthenticated || isUnavailable) return
     void clearStaleSessionCookie().finally(() => {
       router.replace("/login")
     })
-  }, [isReady, isAuthenticated, router])
+  }, [isReady, isAuthenticated, isUnavailable, router])
+
+  if (isReady && isUnavailable) {
+    return (
+      <div
+        role="alert"
+        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 text-center"
+      >
+        <p>Não foi possível conectar ao sistema. Seu acesso continua salvo.</p>
+        <Button onClick={() => void retrySession()}>Tentar novamente</Button>
+      </div>
+    )
+  }
 
   if (!isReady || !isAuthenticated) {
     return (

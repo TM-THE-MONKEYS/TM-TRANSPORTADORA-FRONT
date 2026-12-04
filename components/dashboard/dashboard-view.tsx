@@ -11,29 +11,22 @@ import {
   CirclePause,
   Package,
   Route,
-  SlidersHorizontal,
   TrendingDown,
   TrendingUp,
   Truck,
   Users,
   Wrench,
-  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PageHeader } from "@/components/shared/page-header"
 import { QueryErrorState } from "@/components/shared/query-error-state"
-import { ListFilterBar } from "@/components/shared/list-filter-bar"
+import { FilterBar } from "@/components/shared/filter-bar"
+import { OperationFilters } from "@/components/shared/operation-filters"
+import { EntityFilterSelect } from "@/components/shared/entity-filter-select"
 import { DashboardKpiCard } from "@/components/dashboard/dashboard-kpi-card"
 import { DashboardRecentFreights } from "@/components/dashboard/dashboard-recent-freights"
 import { useTenant } from "@/components/providers/tenant-provider"
@@ -44,7 +37,6 @@ import {
 } from "@/lib/api/services/dashboard"
 import { getCashFlow } from "@/lib/api/services/finance"
 import { listTrucks } from "@/lib/api/services/fleet"
-import { listCustomers } from "@/lib/api/services/freight"
 import { formatBRL } from "@/lib/format/currency"
 import { FREIGHT_STATUS_LABELS } from "@/lib/freight/status"
 import { freightStatusChart } from "@/lib/ui/status-colors"
@@ -87,10 +79,7 @@ const FreightStatusChartCard = dynamic(
   { ssr: false, loading: () => chartSkeleton },
 )
 
-/** Select translúcido sobre vidro (sem "caixa branca"). */
-const GLASS_SELECT = "h-8 border-foreground/15 bg-background/60 text-xs"
-
-/** Botão ghost discreto: hover neutro (o ghost padrão usa --accent verde). */
+/** Botão ghost discreto: hover neutro. */
 const GHOST_QUIET = "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
 
 const CARD_TITLE = "tracking-tight"
@@ -108,11 +97,7 @@ export function DashboardView() {
   const canFinance = usePermission(PERMISSIONS.financeRead)
   const canFreightWrite = usePermission(PERMISSIONS.freightWrite)
 
-  const hasActiveFilters =
-    Boolean(filters.branch_id) ||
-    Boolean(filters.customer_id) ||
-    Boolean(filters.truck_id) ||
-    Boolean(filters.driver_id)
+  const activeCount = Object.values(filters).filter(Boolean).length
 
   function clearFilters() {
     setFilters({})
@@ -160,7 +145,6 @@ export function DashboardView() {
       : null,
     () => getRevenueSeries(30),
   )
-  const { data: customers } = useSWR("customers", listCustomers)
   const { data: fleetPage, isLoading: loadingFleet } = useSWR(
     "dashboard-fleet-now",
     () => listTrucks(1, 100),
@@ -223,7 +207,7 @@ export function DashboardView() {
      * Canvas neutro + vidro. Bleed compensando o p-4/p-6 do <main> do DashboardShell
      * (mesma técnica do HomeHub). Tokens `--glass-*` vivem em `.dashboard-canvas`.
      */
-    <div className="dashboard-canvas -m-4 flex min-h-[calc(100vh-7.75rem)] flex-col p-2.5 md:-m-6 md:p-3 xl:p-4">
+    <div className="dashboard-canvas under-bar -mx-4 -mb-4 flex min-h-[calc(100dvh-2.75rem)] flex-col px-2.5 pb-2.5 md:-mx-6 md:-mb-6 md:px-3 md:pb-3 xl:px-4 xl:pb-4">
       <section className="grid flex-1 items-stretch gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] xl:grid-cols-[minmax(0,1.7fr)_minmax(22rem,0.85fr)] 2xl:grid-cols-[minmax(0,1.85fr)_minmax(24rem,0.75fr)] xl:gap-5">
         {/* Shell principal: um painel de vidro; blocos internos só com fundo translúcido */}
         <div className="glass @container flex min-w-0 flex-col gap-4 p-3.5 md:gap-5 md:p-4 xl:gap-6 xl:p-5">
@@ -234,87 +218,44 @@ export function DashboardView() {
             description="Visão da operação, finanças e pendências em um só lugar"
             actions={
               canFreightWrite ? (
-                <Button size="sm" asChild>
+                <Button asChild>
                   <Link href="/dashboard/fretes/novo">Novo frete</Link>
                 </Button>
               ) : undefined
             }
           />
 
-          {/* Filtros */}
-          <div className="glass-subtle flex flex-wrap items-center gap-2 px-4 py-2.5">
-            <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Filtros
-            </span>
-            <Separator orientation="vertical" className="h-5 bg-foreground/15" />
-
-            <ListFilterBar
-              competencia={competencia}
-              onCompetenciaShift={shift}
-              nextDisabled={!canGoForward}
-              driverId={filters.driver_id}
-              onDriverChange={(id) => setFilters((f) => ({ ...f, driver_id: id }))}
-              truckId={filters.truck_id}
-              onTruckChange={(id) => setFilters((f) => ({ ...f, truck_id: id }))}
-              showDriverFilter
-              showTruckFilter
-              showClear={false}
-              variant="glass"
-            />
-
-            {branches.length > 0 && (
-              <Select
-                value={filters.branch_id ?? branchId ?? "all"}
-                onValueChange={(v) =>
-                  setFilters((f) => ({ ...f, branch_id: v === "all" ? undefined : v }))
-                }
-              >
-                <SelectTrigger className={cn(GLASS_SELECT, "w-[150px]")}>
-                  <SelectValue placeholder="Filial" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todas filiais</SelectItem>
-                  {branches.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-
-            <Select
-              value={filters.customer_id ?? "all"}
-              onValueChange={(v) =>
-                setFilters((f) => ({ ...f, customer_id: v === "all" ? undefined : v }))
+          <FilterBar
+            nested
+            competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
+            activeCount={activeCount}
+            onClear={clearFilters}
+          >
+            <OperationFilters
+              show={["driverId", "truckId", "clientId"]}
+              values={{
+                driverId: filters.driver_id,
+                truckId: filters.truck_id,
+                clientId: filters.customer_id,
+              }}
+              onChange={(patch) =>
+                setFilters((f) => ({
+                  ...f,
+                  ...("driverId" in patch && { driver_id: patch.driverId }),
+                  ...("truckId" in patch && { truck_id: patch.truckId }),
+                  ...("clientId" in patch && { customer_id: patch.clientId }),
+                }))
               }
-            >
-              <SelectTrigger className={cn(GLASS_SELECT, "w-[180px]")}>
-                <SelectValue placeholder="Cliente" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos clientes</SelectItem>
-                {(customers ?? []).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn("h-8 gap-1 px-2 text-xs", GHOST_QUIET)}
-                onClick={clearFilters}
-              >
-                <X className="h-3 w-3" />
-                Limpar
-              </Button>
+            />
+            {branches.length > 0 && (
+              <EntityFilterSelect
+                value={filters.branch_id ?? branchId ?? undefined}
+                onValueChange={(branch_id) => setFilters((f) => ({ ...f, branch_id }))}
+                items={branches.map((b) => ({ id: b.id, label: b.name }))}
+                allLabel="Filiais"
+              />
             )}
-          </div>
+          </FilterBar>
 
           {/* KPIs operacionais */}
           <section>
@@ -461,9 +402,9 @@ export function DashboardView() {
         </div>
 
         {/* Coluna flutuante: status + caixa */}
-        <aside className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:sticky lg:top-4 lg:grid-cols-1 lg:gap-5 lg:self-start xl:gap-6">
+        <aside className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:sticky lg:top-[calc(var(--bar-h)+1rem)] lg:grid-cols-1 lg:gap-5 lg:self-start xl:gap-6">
           {/* Status breakdown */}
-          <Card variant="glass" size="sm" className="[--glass-tint:color-mix(in_oklch,var(--primary)_18%,transparent)]">
+          <Card variant="glass" size="sm" className="[--glass-tint:color-mix(in_oklab,var(--primary)_6%,transparent)]">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
