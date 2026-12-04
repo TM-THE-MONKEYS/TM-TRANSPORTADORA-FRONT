@@ -71,7 +71,7 @@ export function HomeHub() {
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 md:gap-6 lg:-translate-y-6">
             <header className="home-hub-enter max-w-xl space-y-2">
               <p className="text-xs font-medium uppercase tracking-[0.18em] text-white/55">
-                {siteConfig.company}
+                {user?.tenant?.nome ?? siteConfig.company}
                 {roleLabel ? ` · ${roleLabel}` : ""}
               </p>
               <h1 className="text-3xl font-semibold tracking-tight text-white drop-shadow-sm md:text-4xl lg:text-[2.75rem] lg:leading-tight">
