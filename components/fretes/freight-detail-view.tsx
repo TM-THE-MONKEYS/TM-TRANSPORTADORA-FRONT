@@ -312,7 +312,10 @@ export function FreightDetailView({ id }: { id: string }) {
                         {FREIGHT_STATUS_LABELS[freight.status]} (legado)
                       </SelectItem>
                     )}
-                    {ADMIN_FREIGHT_STATUS_OPTIONS.map((opt) => (
+                    {ADMIN_FREIGHT_STATUS_OPTIONS.filter(
+                      // Só o administrador cancela frete (regra também no backend).
+                      (opt) => isAdmin || opt.value !== "cancelado" || freight.status === "cancelado",
+                    ).map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>
