@@ -1,611 +1,185 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import dynamic from "next/dynamic"
+import { useMemo, useState } from "react"
 import Link from "next/link"
-import useSWR from "swr"
-import {
-  AlertTriangle,
-  ArrowRight,
-  CircleDollarSign,
-  CirclePause,
-  Package,
-  Route,
-  TrendingDown,
-  TrendingUp,
-  Truck,
-  Users,
-  Wrench,
-} from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+import { AppCanvas } from "@/components/layout/app-canvas"
 import { PageHeader } from "@/components/shared/page-header"
 import { QueryErrorState } from "@/components/shared/query-error-state"
-import { FilterBar } from "@/components/shared/filter-bar"
-import { OperationFilters } from "@/components/shared/operation-filters"
+import { StatusFilterChips } from "@/components/shared/status-filter-chips"
+import { ListSearchField } from "@/components/shared/list-search-field"
 import { EntityFilterSelect } from "@/components/shared/entity-filter-select"
-import { DashboardKpiCard } from "@/components/dashboard/dashboard-kpi-card"
-import { DashboardRecentFreights } from "@/components/dashboard/dashboard-recent-freights"
 import { useTenant } from "@/components/providers/tenant-provider"
-import {
-  getDashboardKpis,
-  getFreightsByStatus,
-  getRevenueSeries,
-} from "@/lib/api/services/dashboard"
-import { getCashFlow } from "@/lib/api/services/finance"
-import { listTrucks } from "@/lib/api/services/fleet"
-import { formatBRL } from "@/lib/format/currency"
-import { FREIGHT_STATUS_LABELS } from "@/lib/freight/status"
-import { freightStatusChart } from "@/lib/ui/status-colors"
-import { useCompetencia } from "@/hooks/use-competencia"
+import { FleetMonitorCounters } from "@/components/dashboard/fleet-monitor-counters"
+import { FleetMonitorGrid, FleetMonitorGridSkeleton } from "@/components/dashboard/fleet-monitor-grid"
+import { FleetMapSlot } from "@/components/dashboard/fleet-map-slot"
+import { MonitorUpdatedAt } from "@/components/dashboard/monitor-updated-at"
+import { useFleetMonitor } from "@/hooks/use-fleet-monitor"
 import { usePermission } from "@/hooks/use-permission"
+import {
+  MONITOR_FILTERS,
+  countMonitor,
+  MONITOR_FILTER_LABELS,
+  matchesMonitorFilter,
+  matchesMonitorSearch,
+  parseMonitorFilter,
+  type MonitorFilter,
+} from "@/lib/fleet/monitor-status"
 import { PERMISSIONS } from "@/lib/rbac/permissions"
-import { cn } from "@/lib/utils"
-import type { DashboardFilters, FreightStatus } from "@/types"
+import { statusDotClass, type StatusTone } from "@/lib/ui/status-colors"
 
-function statusFill(status: string): string {
-  if (status in FREIGHT_STATUS_LABELS) {
-    return freightStatusChart(status as FreightStatus)
-  }
-  return "var(--color-chart-1)"
+const FILTER_TONE: Partial<Record<MonitorFilter, StatusTone>> = {
+  em_viagem: "success",
+  parados: "danger",
+  atencao: "warning",
 }
 
-const chartSkeleton = (
-  <Skeleton className="h-full min-h-[10rem] w-full rounded-lg bg-foreground/10" />
-)
-
-const DashboardRevenueChart = dynamic(
-  () =>
-    import("@/components/dashboard/dashboard-chart-widgets").then((m) => m.DashboardRevenueChart),
-  { ssr: false, loading: () => chartSkeleton },
-)
-
-const StatusDonut = dynamic(
-  () => import("@/components/dashboard/dashboard-chart-widgets").then((m) => m.StatusDonut),
-  {
-    ssr: false,
-    loading: () => (
-      <Skeleton className="mx-auto h-[160px] w-full max-w-[240px] rounded-full bg-foreground/10" />
-    ),
-  },
-)
-
-const FreightStatusChartCard = dynamic(
-  () =>
-    import("@/components/dashboard/dashboard-chart-widgets").then((m) => m.FreightStatusChartCard),
-  { ssr: false, loading: () => chartSkeleton },
-)
-
-/** Botão ghost discreto: hover neutro. */
-const GHOST_QUIET = "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-
-const CARD_TITLE = "tracking-tight"
-
-function formatChartDate(iso: string) {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })
-}
-
+/** Monitoramento (admin): caminhões e viagens agora. */
 export function DashboardView() {
-  const { branchId, branches } = useTenant()
-  const { competencia, shift, canGoForward } = useCompetencia()
-  const [filters, setFilters] = useState<DashboardFilters>({})
-  const canFinance = usePermission(PERMISSIONS.financeRead)
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const filter = parseMonitorFilter(searchParams.get("estado"))
+  const [search, setSearch] = useState("")
+  const [branch, setBranch] = useState<string | undefined>()
+  const { branches } = useTenant()
   const canFreightWrite = usePermission(PERMISSIONS.freightWrite)
+  const canFleetWrite = usePermission(PERMISSIONS.fleetWrite)
+  const canFinance = usePermission(PERMISSIONS.financeRead)
 
-  const activeCount = Object.values(filters).filter(Boolean).length
+  const monitor = useFleetMonitor()
 
-  function clearFilters() {
-    setFilters({})
+  function setFilter(next: MonitorFilter) {
+    const qs = new URLSearchParams(searchParams.toString())
+    if (next === "todos") qs.delete("estado")
+    else qs.set("estado", next)
+    const query = qs.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
   }
 
-  const kpiFilters: DashboardFilters = {
-    ...filters,
-    branch_id: branchId ?? filters.branch_id,
-    competencia,
-  }
-
-  const { data: kpis, isLoading: loadingKpis, error: kpisError, mutate: retryKpis } = useSWR(
-    [
-      "dashboard-kpis",
-      branchId,
-      filters.branch_id,
-      filters.customer_id,
-      filters.truck_id,
-      filters.driver_id,
-      competencia.mes,
-      competencia.ano,
-    ],
-    () => getDashboardKpis(kpiFilters),
+  const inBranch = useMemo(
+    () => (branch ? monitor.items.filter((i) => i.truck.branch_id === branch) : monitor.items),
+    [monitor.items, branch],
   )
-  const { data: byStatus, error: byStatusError } = useSWR(
-    [
-      "freights-by-status",
-      competencia.mes,
-      competencia.ano,
-      filters.truck_id,
-      filters.driver_id,
-      filters.customer_id,
-    ],
-    () => getFreightsByStatus(kpiFilters),
+  const visible = useMemo(
+    () => inBranch.filter((i) => matchesMonitorFilter(i, filter) && matchesMonitorSearch(i, search)),
+    [inBranch, filter, search],
   )
-  const { data: revenue, error: revenueError } = useSWR(
-    canFinance
-      ? [
-          "revenue-series",
-          competencia.mes,
-          competencia.ano,
-          filters.truck_id,
-          filters.driver_id,
-        ]
-      : null,
-    () => getRevenueSeries(30),
-  )
-  const { data: fleetPage, isLoading: loadingFleet } = useSWR(
-    "dashboard-fleet-now",
-    () => listTrucks(1, 100),
-    { revalidateOnFocus: false },
-  )
-  const fleetNow = useMemo(() => {
-    const trucks = fleetPage?.items ?? []
-    return {
-      emViagem: trucks.filter((t) => t.status === "em_viagem").length,
-      parado: trucks.filter((t) => t.status === "disponivel").length,
-    }
-  }, [fleetPage?.items])
-  const {
-    data: cashFlow,
-    isLoading: loadingCashFlow,
-    error: cashFlowError,
-    mutate: retryCashFlow,
-  } = useSWR(
-    canFinance
-      ? [
-          "dashboard-cash-flow",
-          competencia.mes,
-          competencia.ano,
-          filters.truck_id,
-          filters.driver_id,
-        ]
-      : null,
-    () => getCashFlow(competencia, filters.truck_id, filters.driver_id),
-  )
-
-  const statusChartData = useMemo(
-    () =>
-      (byStatus ?? []).map((row) => ({
-        ...row,
-        label: FREIGHT_STATUS_LABELS[row.status as FreightStatus] ?? row.status,
-      })),
-    [byStatus],
-  )
-
-  const revenueChartData = useMemo(
-    () =>
-      (revenue ?? []).map((p) => ({
-        ...p,
-        label: formatChartDate(p.date),
-      })),
-    [revenue],
-  )
-
-  const totalFreights = useMemo(
-    () => (byStatus ?? []).reduce((s, r) => s + r.count, 0),
-    [byStatus],
-  )
-
-  const monthlyRevenue = kpis?.monthly_revenue_brl ?? 0
-  const margin = monthlyRevenue - (kpis?.operational_costs_brl ?? 0)
-  const marginPct = monthlyRevenue > 0 ? (margin / monthlyRevenue) * 100 : null
+  const counts = useMemo(() => countMonitor(inBranch), [inBranch])
 
   return (
-    /*
-     * Canvas neutro + vidro. Bleed compensando o p-4/p-6 do <main> do DashboardShell
-     * (mesma técnica do HomeHub). Tokens `--glass-*` vivem em `.dashboard-canvas`.
-     */
-    <div className="dashboard-canvas under-bar -mx-4 -mb-4 flex min-h-[calc(100dvh-2.75rem)] flex-col px-2.5 pb-2.5 md:-mx-6 md:-mb-6 md:px-3 md:pb-3 xl:px-4 xl:pb-4">
-      <section className="grid flex-1 items-stretch gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)] xl:grid-cols-[minmax(0,1.7fr)_minmax(22rem,0.85fr)] 2xl:grid-cols-[minmax(0,1.85fr)_minmax(24rem,0.75fr)] xl:gap-5">
-        {/* Shell principal: um painel de vidro; blocos internos só com fundo translúcido */}
-        <div className="glass @container flex min-w-0 flex-col gap-4 p-3.5 md:gap-5 md:p-4 xl:gap-6 xl:p-5">
-          {/* Header */}
-          <PageHeader
-            className="mb-0"
-            title="Dashboard operacional"
-            description="Visão da operação, finanças e pendências em um só lugar"
-            actions={
-              canFreightWrite ? (
+    <AppCanvas>
+      <div className="mx-auto flex w-full max-w-[110rem] flex-col gap-4 md:gap-5">
+        <PageHeader
+          className="mb-0"
+          title="Monitoramento"
+          description="Caminhões e viagens agora"
+          actions={
+            <div className="flex items-center gap-2">
+              <MonitorUpdatedAt
+                lastUpdated={monitor.lastUpdated}
+                isValidating={monitor.isValidating}
+                onRefresh={monitor.refresh}
+              />
+              {canFreightWrite ? (
                 <Button asChild>
                   <Link href="/dashboard/fretes/novo">Novo frete</Link>
                 </Button>
-              ) : undefined
-            }
+              ) : null}
+            </div>
+          }
+        />
+
+        <FleetMonitorCounters
+          counts={counts}
+          value={filter}
+          onChange={setFilter}
+          isLoading={monitor.isLoading}
+        />
+        <p className="sr-only" aria-live="polite">
+          {monitor.isLoading
+            ? ""
+            : `${counts.emViagem} em viagem, ${counts.parados} parados, ${counts.atencao} com atenção, ${counts.inativos} inativos, ${counts.total} no total.`}
+        </p>
+
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <StatusFilterChips
+            value={filter === "todos" ? "all" : filter}
+            onChange={(v) => setFilter(v === "all" ? "todos" : v)}
+            chips={MONITOR_FILTERS.map((f) => ({
+              value: f === "todos" ? ("all" as const) : f,
+              label: MONITOR_FILTER_LABELS[f],
+              dotClassName: FILTER_TONE[f] ? statusDotClass(FILTER_TONE[f]) : undefined,
+            }))}
           />
-
-          <FilterBar
-            nested
-            competencia={{ ...competencia, onShift: shift, nextDisabled: !canGoForward }}
-            activeCount={activeCount}
-            onClear={clearFilters}
-          >
-            <OperationFilters
-              show={["driverId", "truckId", "clientId"]}
-              values={{
-                driverId: filters.driver_id,
-                truckId: filters.truck_id,
-                clientId: filters.customer_id,
-              }}
-              onChange={(patch) =>
-                setFilters((f) => ({
-                  ...f,
-                  ...("driverId" in patch && { driver_id: patch.driverId }),
-                  ...("truckId" in patch && { truck_id: patch.truckId }),
-                  ...("clientId" in patch && { customer_id: patch.clientId }),
-                }))
-              }
-            />
-            {branches.length > 0 && (
+          <div className="flex flex-col gap-2 sm:flex-row md:w-auto">
+            {branches.length > 1 ? (
               <EntityFilterSelect
-                value={filters.branch_id ?? branchId ?? undefined}
-                onValueChange={(branch_id) => setFilters((f) => ({ ...f, branch_id }))}
+                value={branch}
+                onValueChange={setBranch}
                 items={branches.map((b) => ({ id: b.id, label: b.name }))}
-                allLabel="Filiais"
+                allLabel="Todas as filiais"
+                className="sm:w-48"
               />
-            )}
-          </FilterBar>
-
-          {/* KPIs operacionais */}
-          <section>
-            <SectionLabel>Operacional</SectionLabel>
-            {kpisError ? (
-              <QueryErrorState
-                description={kpisError instanceof Error ? kpisError.message : "Falha ao carregar KPIs."}
-                onRetry={() => void retryKpis()}
-              />
-            ) : (
-            <div className="grid gap-3 @sm:grid-cols-2 @3xl:grid-cols-4 md:gap-4">
-              <DashboardKpiCard
-                label="Fretes em andamento"
-                value={String(kpis?.freights_in_progress ?? 0)}
-                hint="Confirmados até em transporte"
-                icon={Package}
-                tone="primary"
-                loading={loadingKpis}
-              />
-              <DashboardKpiCard
-                label="Caminhões ativos"
-                value={String(kpis?.active_trucks ?? 0)}
-                hint="Disponíveis ou em viagem"
-                icon={Truck}
-                loading={loadingKpis}
-              />
-              <DashboardKpiCard
-                label="Motoristas disponíveis"
-                value={String(kpis?.available_drivers ?? 0)}
-                hint="Status ativo e sem frete"
-                icon={Users}
-                loading={loadingKpis}
-              />
-              <DashboardKpiCard
-                label="Alertas de manutenção"
-                value={String(kpis?.maintenance_alerts ?? 0)}
-                hint="Próximos 30 dias"
-                icon={Wrench}
-                tone={(kpis?.maintenance_alerts ?? 0) > 0 ? "warning" : "default"}
-                loading={loadingKpis}
-              />
-            </div>
-            )}
-          </section>
-
-          <section>
-            <SectionLabel>Frota agora</SectionLabel>
-            <div className="grid gap-3 @sm:grid-cols-2 md:gap-4">
-              <DashboardKpiCard
-                label="Em viagem"
-                value={String(fleetNow.emViagem)}
-                hint="Caminhões com status em viagem"
-                icon={Route}
-                tone="success"
-                loading={loadingFleet}
-              />
-              <DashboardKpiCard
-                label="Parado"
-                value={String(fleetNow.parado)}
-                hint="Caminhões disponíveis na base"
-                icon={CirclePause}
-                tone="danger"
-                loading={loadingFleet}
-              />
-            </div>
-          </section>
-
-          {/* KPIs financeiros */}
-          {canFinance && !kpisError && (
-            <section>
-              <SectionLabel>Financeiro</SectionLabel>
-              <div className="grid gap-3 @sm:grid-cols-2 @3xl:grid-cols-4 md:gap-4">
-                <DashboardKpiCard
-                  label="Receita (período)"
-                  value={formatBRL(kpis?.monthly_revenue_brl ?? 0)}
-                  icon={TrendingUp}
-                  tone="success"
-                  loading={loadingKpis}
-                />
-                <DashboardKpiCard
-                  label="Custos operacionais"
-                  value={formatBRL(kpis?.operational_costs_brl ?? 0)}
-                  icon={TrendingDown}
-                  tone="danger"
-                  loading={loadingKpis}
-                />
-                <DashboardKpiCard
-                  label="Margem estimada"
-                  value={
-                    marginPct != null
-                      ? `${formatBRL(margin)} (${marginPct.toLocaleString("pt-BR", {
-                          maximumFractionDigits: 1,
-                          minimumFractionDigits: 0,
-                        })}%)`
-                      : formatBRL(margin)
-                  }
-                  hint="Receita − custos · % sobre a receita"
-                  icon={CircleDollarSign}
-                  tone={margin >= 0 ? "success" : "danger"}
-                  loading={loadingKpis}
-                />
-                <DashboardKpiCard
-                  label="Pendências financeiras"
-                  value={formatBRL(kpis?.financial_pending ?? 0)}
-                  hint="Lançamentos em aberto"
-                  icon={AlertTriangle}
-                  tone={(kpis?.financial_pending ?? 0) > 0 ? "warning" : "default"}
-                  loading={loadingKpis}
-                />
-              </div>
-            </section>
-          )}
-
-          <div className="grid flex-1 gap-4 @4xl:grid-cols-2 md:gap-5">
-            {canFinance ? (
-              <Card variant="glass-subtle" size="sm" className="min-w-0">
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <CardTitle className={CARD_TITLE}>Receita — últimos 30 dias</CardTitle>
-                      <CardDescription>Receitas pagas registradas no financeiro</CardDescription>
-                    </div>
-                    <Button variant="ghost" size="sm" className={GHOST_QUIET} asChild>
-                      <Link href="/dashboard/financeiro">
-                        Ver financeiro
-                        <ArrowRight className="ml-1 h-3 w-3" />
-                      </Link>
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[min(22rem,42vh)] min-h-[16rem]">
-                    <DashboardRevenueChart data={revenueChartData} error={revenueError} />
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              /* Usuário sem acesso financeiro: mostra status de fretes como gráfico principal */
-              <FreightStatusChartCard data={statusChartData} total={totalFreights} />
-            )}
-
-            <DashboardRecentFreights />
+            ) : null}
+            <ListSearchField
+              value={search}
+              onChange={setSearch}
+              placeholder="Buscar placa ou motorista"
+              debounceMs={150}
+              className="sm:w-72"
+            />
           </div>
         </div>
 
-        {/* Coluna flutuante: status + caixa */}
-        <aside className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:sticky lg:top-[calc(var(--bar-h)+1rem)] lg:grid-cols-1 lg:gap-5 lg:self-start xl:gap-6">
-          {/* Status breakdown */}
-          <Card variant="glass" size="sm" className="[--glass-tint:color-mix(in_oklab,var(--primary)_6%,transparent)]">
-            <CardHeader className="pb-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <CardTitle className={CARD_TITLE}>Fretes por status</CardTitle>
-                  <CardDescription>
-                    {totalFreights > 0 ? `${totalFreights} total` : "Sem fretes"}
-                  </CardDescription>
-                </div>
-                {totalFreights > 0 && (
-                  <Badge variant="secondary" className="bg-foreground/10 tabular-nums text-foreground">
-                    {totalFreights}
-                  </Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {byStatusError ? (
-                <p className="text-sm text-muted-foreground">Não foi possível carregar o status dos fretes.</p>
-              ) : statusChartData.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nenhum frete cadastrado</p>
-              ) : (
-                <div className="space-y-3">
-                  <StatusDonut
-                    data={statusChartData}
-                    dataKey={statusChartData.map((d) => `${d.status}:${d.count}`).join("|")}
-                  />
+        {monitor.detailsUnavailable && !monitor.error ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            Detalhes das viagens indisponíveis no momento; os caminhões aparecem com o status do sistema.
+          </p>
+        ) : null}
+        {monitor.totalTrucks > monitor.items.length || monitor.freightsTruncated ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            Mostrando {monitor.items.length} de {monitor.totalTrucks} caminhões
+            {monitor.freightsTruncated ? " (lista de fretes ativos incompleta)" : ""}.
+          </p>
+        ) : null}
 
-                  {/* Progress bars */}
-                  <div className="space-y-2.5">
-                    {statusChartData.map((row) => {
-                      const pct = totalFreights > 0
-                        ? Math.round((row.count / totalFreights) * 100)
-                        : 0
-                      return (
-                        <div key={row.status}>
-                          <div className="mb-1 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="inline-block h-2 w-2 rounded-full"
-                                style={{
-                                  backgroundColor:
-                                    statusFill(row.status),
-                                }}
-                              />
-                              <span className="text-xs">{row.label}</span>
-                            </div>
-                            <span className="shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-                              {row.count} ({pct}%)
-                            </span>
-                          </div>
-                          <StatusBar pct={pct} color={statusFill(row.status)} />
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Fluxo de caixa */}
-          {canFinance && (
-            <Card variant="glass" size="sm">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <CardTitle className={CARD_TITLE}>Fluxo de caixa</CardTitle>
-                    <CardDescription>Consolidado do financeiro</CardDescription>
-                  </div>
-                  <Button variant="ghost" size="sm" className={GHOST_QUIET} asChild>
-                    <Link href="/dashboard/financeiro">Abrir</Link>
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {cashFlowError ? (
-                  <div className="space-y-3 py-2 text-center">
-                    <p className="text-sm text-muted-foreground">
-                      {cashFlowError instanceof Error
-                        ? cashFlowError.message
-                        : "Falha ao carregar o fluxo de caixa."}
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="border-foreground/15 bg-background/60"
-                      onClick={() => void retryCashFlow()}
-                    >
-                      Tentar novamente
-                    </Button>
-                  </div>
-                ) : loadingCashFlow ? (
-                  <div className="space-y-2">
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <Skeleton key={i} className="h-14 rounded-lg bg-foreground/10" />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <CashFlowRow
-                      label="Receitas"
-                      value={formatBRL(cashFlow?.total_receitas ?? 0)}
-                      variant="positive"
-                    />
-                    <CashFlowRow
-                      label="Despesas"
-                      value={formatBRL(cashFlow?.total_despesas ?? 0)}
-                      variant="negative"
-                    />
-                    <Separator className="bg-foreground/10" />
-                    <CashFlowRow
-                      label="Saldo"
-                      value={formatBRL(cashFlow?.saldo ?? 0)}
-                      variant={(cashFlow?.saldo ?? 0) >= 0 ? "positive" : "negative"}
-                      bold
-                    />
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <div className="glass-subtle px-3 py-2 text-center">
-                        <p className="text-xs text-muted-foreground">A receber</p>
-                        <p className="text-sm font-semibold tabular-nums text-[var(--ink-positive)]">
-                          {formatBRL(cashFlow?.receitas_pendentes ?? 0)}
-                        </p>
-                      </div>
-                      <div className="glass-subtle px-3 py-2 text-center">
-                        <p className="text-xs text-muted-foreground">A pagar</p>
-                        <p className="text-sm font-semibold tabular-nums text-[var(--ink-negative)]">
-                          {formatBRL(cashFlow?.despesas_pendentes ?? 0)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Se não tem finance, mostra status chart aqui */}
-          {canFinance && (
-            <FreightStatusChartCard data={statusChartData} total={totalFreights} compact />
-          )}
-        </aside>
-      </section>
-    </div>
-  )
-}
-
-/* ── Sub-components ─────────────────────────────────────────────────────── */
-
-function StatusBar({ pct, color }: { pct: number; color: string }) {
-  const [width, setWidth] = useState(0)
-
-  useEffect(() => {
-    setWidth(0)
-    const id = requestAnimationFrame(() => setWidth(pct))
-    return () => cancelAnimationFrame(id)
-  }, [pct])
-
-  return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
-      <div
-        className="h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none"
-        style={{ width: `${width}%`, backgroundColor: color }}
-      />
-    </div>
-  )
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-foreground/70">
-      {children}
-    </p>
-  )
-}
-
-function CashFlowRow({
-  label,
-  value,
-  variant = "default",
-  bold,
-}: {
-  label: string
-  value: string
-  variant?: "default" | "positive" | "negative"
-  bold?: boolean
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 py-0.5">
-      <span className={cn("text-sm text-muted-foreground", bold && "font-medium text-foreground")}>
-        {label}
-      </span>
-      <span
-        className={cn(
-          "tabular-nums",
-          bold ? "text-base font-bold" : "text-sm font-medium",
-          variant === "positive" && "text-[var(--ink-positive)]",
-          variant === "negative" && "text-[var(--ink-negative)]",
+        {monitor.isLoading ? (
+          <FleetMonitorGridSkeleton />
+        ) : monitor.error ? (
+          <QueryErrorState
+            description={
+              monitor.error instanceof Error ? monitor.error.message : "Falha ao carregar a frota."
+            }
+            onRetry={monitor.refresh}
+          />
+        ) : (
+          <FleetMonitorGrid
+            items={visible}
+            hasTrucks={monitor.items.length > 0}
+            onShowAll={() => {
+              setSearch("")
+              setFilter("todos")
+            }}
+            onCreateTruck={canFleetWrite ? () => router.push("/dashboard/frota/novo") : undefined}
+          />
         )}
-      >
-        {value}
-      </span>
-    </div>
+
+        <FleetMapSlot items={visible} />
+
+        {canFinance ? (
+          <div className="flex justify-end">
+            <Button asChild variant="link" size="sm" className="text-muted-foreground">
+              <Link href="/dashboard/financeiro">
+                Ver financeiro
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </AppCanvas>
   )
 }

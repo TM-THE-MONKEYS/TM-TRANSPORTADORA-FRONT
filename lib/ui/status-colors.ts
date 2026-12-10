@@ -10,6 +10,7 @@ import type {
   MaintenanceStatus,
   TruckStatus,
 } from "@/types"
+import type { MonitorState } from "@/lib/fleet/monitor-status"
 
 export type StatusTone =
   | "neutral"
@@ -105,6 +106,19 @@ export const TRUCK_STATUS_TONE: Record<TruckStatus, StatusTone> = {
   disponivel: "success",
   em_viagem: "progress",
   em_manutencao: "warning",
+  inativo: "neutral",
+}
+
+/**
+ * Monitoramento (`/dashboard`): verde = em viagem, vermelho = parado,
+ * amarelo = atenção, cinza = inativo. Mapa próprio, de propósito diferente
+ * de `TRUCK_STATUS_TONE` (Frota = "disponível para frete?"). Sempre com texto + ícone.
+ */
+export const MONITOR_STATE_TONE: Record<MonitorState, StatusTone> = {
+  em_viagem: "success",
+  aguardando_inicio: "warning",
+  parado: "danger",
+  manutencao: "warning",
   inativo: "neutral",
 }
 
