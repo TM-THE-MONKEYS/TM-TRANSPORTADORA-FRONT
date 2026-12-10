@@ -12,6 +12,19 @@ import type {
   TruckImplement,
 } from "@/types"
 
+/** Datas relativas a hoje para o demo do Monitoramento não "envelhecer". */
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString()
+}
+
+function daysFromNow(days: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const dd = String(d.getDate()).padStart(2, "0")
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
 export const DEMO_TENANT: Tenant = {
   id: "tenant-demo-001",
   slug: "demo-transportadora",
@@ -129,6 +142,72 @@ export const mockTrucks: Truck[] = [
     mileage_km: 240000,
     created_at: "2024-06-01T10:00:00Z",
   },
+  // Demo do Monitoramento: parado, aguardando início, inativo, em viagem
+  {
+    id: "truck-3",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-sp",
+    plate: "DEF4G56",
+    brand: "Mercedes-Benz",
+    model: "Actros 2651",
+    year: 2021,
+    type: "cavalo",
+    status: "disponivel",
+    mileage_km: 210500,
+    created_at: "2024-09-01T10:00:00Z",
+  },
+  {
+    id: "truck-4",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-sp",
+    plate: "GHI7J89",
+    brand: "DAF",
+    model: "XF 530",
+    year: 2023,
+    type: "cavalo",
+    status: "disponivel",
+    mileage_km: 96400,
+    created_at: "2025-02-01T10:00:00Z",
+  },
+  {
+    id: "truck-5",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-rj",
+    plate: "JKL0M12",
+    brand: "Ford",
+    model: "Cargo 2429",
+    year: 2012,
+    type: "toco",
+    status: "inativo",
+    mileage_km: 612000,
+    created_at: "2020-03-01T10:00:00Z",
+  },
+  {
+    id: "truck-6",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-sp",
+    plate: "MNO3P45",
+    brand: "Iveco",
+    model: "S-Way 540",
+    year: 2024,
+    type: "cavalo",
+    status: "em_viagem",
+    mileage_km: 98000,
+    created_at: "2025-06-01T10:00:00Z",
+  },
+  {
+    id: "truck-7",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-rj",
+    plate: "PQR6S78",
+    brand: "Volkswagen",
+    model: "Meteor 29.520",
+    year: 2022,
+    type: "cavalo",
+    status: "disponivel",
+    mileage_km: 154300,
+    created_at: "2024-11-01T10:00:00Z",
+  },
 ]
 
 export const mockImplements: TruckImplement[] = [
@@ -175,6 +254,31 @@ export const mockDrivers: Driver[] = [
     user_id: "drv-2",
     commission_pct: 10,
     created_at: "2023-08-01T10:00:00Z",
+  },
+  {
+    id: "drv-3",
+    tenant_id: DEMO_TENANT.id,
+    name: "Carlos Pereira",
+    cpf: "11122233344",
+    cnh_number: "11122233344",
+    cnh_category: "E",
+    // CNH vencendo em < 30 dias (selo de atenção no Monitoramento)
+    cnh_expires_at: daysFromNow(18),
+    status: "ativo",
+    commission_pct: 9,
+    created_at: "2024-04-01T10:00:00Z",
+  },
+  {
+    id: "drv-4",
+    tenant_id: DEMO_TENANT.id,
+    name: "Ana Rodrigues",
+    cpf: "55566677788",
+    cnh_number: "55566677788",
+    cnh_category: "E",
+    cnh_expires_at: "2028-09-30",
+    status: "ativo",
+    commission_pct: 8,
+    created_at: "2024-07-01T10:00:00Z",
   },
 ]
 
@@ -232,10 +336,57 @@ export const mockFreights: FreightOrder[] = [
     status: "em_transporte",
     truck_id: "truck-1",
     driver_id: "drv-1",
-    km_inicial: null,
+    km_inicial: 184600,
     km_final: null,
     created_at: "2026-05-19T10:00:00Z",
-    updated_at: "2026-05-19T10:00:00Z",
+    updated_at: hoursAgo(5),
+  },
+  {
+    id: "frt-3",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-sp",
+    code: "OF-2026-0003",
+    customer_id: "cust-1",
+    customer_name: "Agro Norte Ltda",
+    origin_city: "Campinas",
+    origin_state: "SP",
+    destination_city: "São José dos Campos",
+    destination_state: "SP",
+    cargo_description: "Fertilizantes",
+    weight_kg: 22000,
+    value_brl: 6400,
+    freight_type: "carga_geral",
+    status: "confirmado",
+    truck_id: "truck-4",
+    driver_id: "drv-4",
+    // Atribuído e sem KM inicial: "Viagem atribuída, não iniciada"
+    km_inicial: null,
+    km_final: null,
+    created_at: hoursAgo(20),
+    updated_at: hoursAgo(2),
+  },
+  {
+    id: "frt-4",
+    tenant_id: DEMO_TENANT.id,
+    branch_id: "branch-sp",
+    code: "OF-2026-0004",
+    customer_id: "cust-2",
+    customer_name: "Indústria Sul S.A.",
+    origin_city: "Sorocaba",
+    origin_state: "SP",
+    destination_city: "Belo Horizonte",
+    destination_state: "MG",
+    cargo_description: "Peças automotivas",
+    weight_kg: 15000,
+    value_brl: 11800,
+    freight_type: "carga_geral",
+    status: "em_coleta",
+    truck_id: "truck-6",
+    driver_id: "drv-3",
+    km_inicial: 97650,
+    km_final: null,
+    created_at: hoursAgo(30),
+    updated_at: hoursAgo(1),
   },
 ]
 
