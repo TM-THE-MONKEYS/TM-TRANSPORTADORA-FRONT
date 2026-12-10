@@ -49,7 +49,7 @@ export function FinanceHome({ greeting, actions }: { greeting: GreetingProps; ac
           isLoading={fin.isLoading}
           error={fin.error}
           onRetry={fin.retry}
-          note={d?.truncated ? "Há mais de 100 lançamentos no período; os números podem estar incompletos." : null}
+          note={d?.truncated ? "Há mais de 100 lançamentos em aberto (pendentes ou vencidos) no período; os números podem estar incompletos." : null}
         />
       }
       main={

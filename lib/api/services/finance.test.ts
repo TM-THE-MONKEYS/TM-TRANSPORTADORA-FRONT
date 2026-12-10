@@ -53,18 +53,27 @@ it("falha na segunda página propaga, em vez de exibir mês parcial", async () =
   await expect(load()).rejects.toThrow("503")
 })
 
-it("busca por vencimento manda vencimento_from/to e uma página de 100", async () => {
+it("busca por vencimento pede só pendente e vencido, uma página de 100 cada", async () => {
   const paths = backendWith(3)
   const { listFinanceEntriesByDueDate } = await import("@/lib/api/services/finance")
   const res = await listFinanceEntriesByDueDate("2026-09-11", "2026-12-17")
-  expect(res.items).toHaveLength(3)
-  expect(paths).toHaveLength(1)
-  const q = new URLSearchParams(paths[0].split("?")[1])
-  expect(paths[0].startsWith("/finance?")).toBe(true)
-  expect(Object.fromEntries(q)).toEqual({
-    page: "1",
-    size: "100",
-    vencimento_from: "2026-09-11",
-    vencimento_to: "2026-12-17",
+  expect(paths).toHaveLength(2)
+  const queries = paths.map((p) => {
+    expect(p.startsWith("/finance?")).toBe(true)
+    return Object.fromEntries(new URLSearchParams(p.split("?")[1]))
   })
+  expect(queries.map((q) => q.status).sort()).toEqual(["pendente", "vencido"])
+  for (const q of queries) {
+    expect(q).toMatchObject({ page: "1", size: "100", vencimento_from: "2026-09-11", vencimento_to: "2026-12-17" })
+  }
+  expect(res.items).toHaveLength(6)
+  expect(res.total).toBe(6)
+})
+
+it("busca por vencimento soma os totais do back: total > itens quando cortou", async () => {
+  backendWith(130)
+  const { listFinanceEntriesByDueDate } = await import("@/lib/api/services/finance")
+  const res = await listFinanceEntriesByDueDate("2026-09-11", "2026-12-17")
+  expect(res.items).toHaveLength(200)
+  expect(res.total).toBe(260)
 })

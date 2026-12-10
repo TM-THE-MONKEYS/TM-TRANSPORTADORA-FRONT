@@ -9,14 +9,15 @@ import { FINANCE_DUE_DAYS, financePendingItems, financeTotals } from "@/lib/home
 import { formatMoneyShort } from "@/lib/home/today-stats"
 import { formatBRL } from "@/lib/format/currency"
 
-/** Quantos dias para trás buscar vencidos (uma página de 100 do back). */
+/** Quantos dias para trás buscar vencidos (uma página de 100 por status em aberto). */
 export const OVERDUE_LOOKBACK_DAYS = 90
 
 const HOME_FINANCE_SWR = { refreshInterval: 120_000, revalidateOnFocus: true, keepPreviousData: true }
 
 /**
  * Início do financeiro: fluxo de caixa da competência atual (saldo) +
- * lançamentos com vencimento de 90 dias atrás até daqui a 7 dias.
+ * lançamentos em aberto (pendente e vencido) com vencimento de 90 dias atrás
+ * até daqui a 7 dias. Pagos e cancelados não vêm: não ocupam as 100 vagas.
  */
 export function useHomeFinance() {
   const now = new Date()
@@ -30,7 +31,7 @@ export function useHomeFinance() {
     HOME_FINANCE_SWR,
   )
   const due = useSWR(
-    ["home-finance-due", from, to],
+    ["home-finance-due-open", from, to],
     () => listFinanceEntriesByDueDate(from, to),
     HOME_FINANCE_SWR,
   )
