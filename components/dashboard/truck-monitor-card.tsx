@@ -186,7 +186,7 @@ export function TruckMonitorCard({ item }: { item: MonitorTruck }) {
             >
               <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", statusDotClass(tone))} aria-hidden />
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{MONITOR_STATE_LABELS[state]}</span>
+              <span className="leading-tight">{MONITOR_STATE_LABELS[state]}</span>
             </span>
             <div className="min-w-0 text-right">
               <h3 className="text-lg font-semibold leading-tight tracking-tight">{truck.plate}</h3>
