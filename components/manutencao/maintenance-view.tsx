@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { toast } from "sonner"
@@ -56,6 +56,7 @@ import {
   parseMoneyInput,
 } from "@/lib/format/numbers"
 import { usePermission } from "@/hooks/use-permission"
+import { useFocusNewForm } from "@/hooks/use-new-form-param"
 import { isAdminRole, PERMISSIONS } from "@/lib/rbac/permissions"
 import { SEMANTIC } from "@/lib/ui/status-colors"
 import { cn } from "@/lib/utils"
@@ -101,6 +102,8 @@ export function MaintenanceView() {
   const { user } = useAuth()
   const { trucks, freights } = useOperationContext({ drivers: false })
   const canManage = usePermission(PERMISSIONS.fleetWrite) || isAdminRole(user?.role)
+  const newFormRef = useRef<HTMLDivElement>(null)
+  useFocusNewForm(newFormRef, canManage)
 
   const [truckId, setTruckId] = useState("")
   const [tipo, setTipo] = useState<MaintenanceType>("preventiva")
@@ -350,7 +353,7 @@ export function MaintenanceView() {
       )}
 
       {canManage && (
-        <div className="flex justify-center">
+        <div ref={newFormRef} className="flex scroll-mt-20 justify-center">
           <Card variant="glass" size="sm" className="w-full max-w-2xl">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">
