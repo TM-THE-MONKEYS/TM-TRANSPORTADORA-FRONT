@@ -175,18 +175,32 @@ describe("filtros, contadores e ordenação", () => {
     }
   })
 
-  it("Atenção = manutenção + aguardando início + quem tem selo", () => {
+  it("Atenção = cards amarelos (aguardando início + manutenção); selo não muda o estado", () => {
     const plates = list.filter((i) => matchesMonitorFilter(i, "atencao")).map((i) => i.truck.plate)
-    expect(plates.sort()).toEqual(["CCC3C33", "DDD4D44", "FFF6F66"])
+    expect(plates.sort()).toEqual(["CCC3C33", "DDD4D44"])
+    // FFF6F66 tem selo de CNH, mas continua verde (em viagem)
+    expect(matchesMonitorFilter(list[5], "em_viagem")).toBe(true)
+    expect(MONITOR_STATE_TONE[list[5].state]).toBe("success")
   })
 
-  it("contadores saem da mesma lista", () => {
-    expect(countMonitor(list)).toEqual({ emViagem: 2, parados: 1, atencao: 3, total: 6 })
+  it("contadores batem com as cores: em viagem + parados + atenção + inativos = total", () => {
+    const c = countMonitor(list)
+    expect(c).toEqual({ emViagem: 2, parados: 1, atencao: 2, inativos: 1, total: 6 })
+    expect(c.emViagem + c.parados + c.atencao + c.inativos).toBe(c.total)
+  })
+
+  it("contadores batem por tom de cor do card", () => {
+    const c = countMonitor(list)
+    const byTone = (tone: string) => list.filter((i) => MONITOR_STATE_TONE[i.state] === tone).length
+    expect(byTone("success")).toBe(c.emViagem)
+    expect(byTone("danger")).toBe(c.parados)
+    expect(byTone("warning")).toBe(c.atencao)
+    expect(byTone("neutral")).toBe(c.inativos)
   })
 
   it("ordem: atenção → em viagem → parado → inativo", () => {
     const sorted = [...list].sort(compareMonitorTrucks).map((i) => i.truck.plate)
-    expect(sorted).toEqual(["FFF6F66", "CCC3C33", "DDD4D44", "AAA1A11", "BBB2B22", "EEE5E55"])
+    expect(sorted).toEqual(["CCC3C33", "DDD4D44", "AAA1A11", "FFF6F66", "BBB2B22", "EEE5E55"])
   })
 
   it("em viagem: atualização mais antiga primeiro", () => {

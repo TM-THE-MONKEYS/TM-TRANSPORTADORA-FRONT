@@ -6,9 +6,9 @@ import type { MonitorFilter } from "@/lib/fleet/monitor-status"
 import { statusDotClass, statusTextClass, type StatusTone } from "@/lib/ui/status-colors"
 import { cn } from "@/lib/utils"
 
-type Counts = { emViagem: number; parados: number; atencao: number; total: number }
+type Counts = { emViagem: number; parados: number; atencao: number; inativos: number; total: number }
 
-const TILES: { filter: MonitorFilter; label: string; key: keyof Counts; tone: StatusTone; icon: LucideIcon }[] = [
+const TILES: { filter: MonitorFilter; label: string; key: Exclude<keyof Counts, "inativos">; tone: StatusTone; icon: LucideIcon }[] = [
   { filter: "em_viagem", label: "Em viagem", key: "emViagem", tone: "success", icon: Truck },
   { filter: "parados", label: "Parados", key: "parados", tone: "danger", icon: CirclePause },
   { filter: "atencao", label: "Atenção", key: "atencao", tone: "warning", icon: AlertTriangle },
@@ -52,7 +52,14 @@ export function FleetMonitorCounters({
               {isLoading ? (
                 <Skeleton className="mt-1 h-7 w-10 bg-foreground/10" />
               ) : (
-                <p className="text-2xl font-semibold leading-tight tabular-nums">{counts[key]}</p>
+                <p className="text-2xl font-semibold leading-tight tabular-nums">
+                  {counts[key]}
+                  {key === "total" && counts.inativos > 0 ? (
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {counts.inativos} {counts.inativos === 1 ? "inativo" : "inativos"}
+                    </span>
+                  ) : null}
+                </p>
               )}
             </div>
           </button>

@@ -150,9 +150,13 @@ export function buildMonitorTrucks(input: {
   })
 }
 
-export function needsAttention(item: Pick<MonitorTruck, "state" | "flags">): boolean {
-  if (item.state === "inativo") return false
-  return item.state === "manutencao" || item.state === "aguardando_inicio" || item.flags.length > 0
+/**
+ * "Atenção" = card amarelo (viagem atribuída e não iniciada, ou manutenção).
+ * Selos de CNH/manutenção são aviso dentro do card e não mudam o estado,
+ * para os contadores baterem com as cores: em viagem + parados + atenção + inativos = total.
+ */
+export function needsAttention(item: Pick<MonitorTruck, "state">): boolean {
+  return item.state === "manutencao" || item.state === "aguardando_inicio"
 }
 
 export function matchesMonitorFilter(item: MonitorTruck, filter: MonitorFilter): boolean {
@@ -182,6 +186,7 @@ export function countMonitor(items: MonitorTruck[]) {
     emViagem: items.filter((i) => i.state === "em_viagem").length,
     parados: items.filter((i) => i.state === "parado").length,
     atencao: items.filter(needsAttention).length,
+    inativos: items.filter((i) => i.state === "inativo").length,
     total: items.length,
   }
 }
@@ -199,7 +204,7 @@ function group(item: MonitorTruck): number {
   return needsAttention(item) ? 0 : 1
 }
 
-/** Atenção → em viagem (mais antiga primeiro) → aguardando → parado → manutenção → inativo; empate por placa. */
+/** Atenção (aguardando → manutenção) → em viagem (mais antiga primeiro) → parado → inativo; empate por placa. */
 export function compareMonitorTrucks(a: MonitorTruck, b: MonitorTruck): number {
   const g = group(a) - group(b)
   if (g !== 0) return g

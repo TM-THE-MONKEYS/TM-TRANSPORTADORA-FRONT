@@ -101,7 +101,7 @@ export function DashboardView() {
         <p className="sr-only" aria-live="polite">
           {monitor.isLoading
             ? ""
-            : `${counts.emViagem} em viagem, ${counts.parados} parados, ${counts.atencao} com atenção.`}
+            : `${counts.emViagem} em viagem, ${counts.parados} parados, ${counts.atencao} com atenção, ${counts.inativos} inativos, ${counts.total} no total.`}
         </p>
 
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
