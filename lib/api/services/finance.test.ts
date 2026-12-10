@@ -52,3 +52,19 @@ it("falha na segunda página propaga, em vez de exibir mês parcial", async () =
   respond = (p) => (p.includes("page=2") ? Promise.reject(new Error("503")) : ok(p))
   await expect(load()).rejects.toThrow("503")
 })
+
+it("busca por vencimento manda vencimento_from/to e uma página de 100", async () => {
+  const paths = backendWith(3)
+  const { listFinanceEntriesByDueDate } = await import("@/lib/api/services/finance")
+  const res = await listFinanceEntriesByDueDate("2026-09-11", "2026-12-17")
+  expect(res.items).toHaveLength(3)
+  expect(paths).toHaveLength(1)
+  const q = new URLSearchParams(paths[0].split("?")[1])
+  expect(paths[0].startsWith("/finance?")).toBe(true)
+  expect(Object.fromEntries(q)).toEqual({
+    page: "1",
+    size: "100",
+    vencimento_from: "2026-09-11",
+    vencimento_to: "2026-12-17",
+  })
+})

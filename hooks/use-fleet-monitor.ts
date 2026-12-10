@@ -13,12 +13,15 @@ import {
   countMonitor,
   type MonitorTruck,
 } from "@/lib/fleet/monitor-status"
-import type { FreightOrder, FreightStatus } from "@/types"
+import type { Driver, FreightOrder, FreightStatus } from "@/types"
+
+const EMPTY_FREIGHTS: FreightOrder[] = []
+const EMPTY_DRIVERS: Driver[] = []
 
 /** Limite do back por página (trucks, drivers, freights). */
 const PAGE_SIZE = 100
 
-const MONITOR_SWR: SWRConfiguration = {
+export const MONITOR_SWR: SWRConfiguration = {
   refreshInterval: 60_000,
   revalidateOnFocus: true,
   keepPreviousData: true,
@@ -27,7 +30,18 @@ const MONITOR_SWR: SWRConfiguration = {
 /** Fretes que podem estar ligados a um caminhão agora (um status por chamada no back). */
 const ACTIVE_FREIGHT_STATUSES: FreightStatus[] = ["em_coleta", "em_transporte", "confirmado"]
 
-async function listActiveFreights(): Promise<{ items: FreightOrder[]; truncated: boolean }> {
+/**
+ * Chaves SWR do Monitoramento. O Início usa as mesmas (e os mesmos fetchers):
+ * ir da Home ao Monitoramento não refaz a requisição.
+ */
+export const MONITOR_KEYS = {
+  trucks: "monitor-trucks",
+  freights: "monitor-freights",
+  drivers: "monitor-drivers",
+  alerts: "monitor-maintenance-alerts",
+} as const
+
+export async function listActiveFreights(): Promise<{ items: FreightOrder[]; truncated: boolean }> {
   const pages = await Promise.all(
     ACTIVE_FREIGHT_STATUSES.map((status) => listFreights(1, PAGE_SIZE, { status })),
   )
@@ -37,8 +51,13 @@ async function listActiveFreights(): Promise<{ items: FreightOrder[]; truncated:
   }
 }
 
+export const fetchMaintenanceAlerts = () => getMaintenanceAlerts(ATTENTION_WINDOW_DAYS)
+
 export type FleetMonitorData = {
   items: MonitorTruck[]
+  /** Fretes ativos (confirmado, em coleta, em transporte). */
+  freights: FreightOrder[]
+  drivers: Driver[]
   counts: ReturnType<typeof countMonitor>
   /** Total de caminhões no back (para avisar "mostrando 100 de N"). */
   totalTrucks: number
@@ -56,17 +75,13 @@ export function useFleetMonitor(): FleetMonitorData {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const markUpdated = useCallback(() => setLastUpdated(new Date()), [])
 
-  const trucks = useSWR("monitor-trucks", () => listTrucks(1, PAGE_SIZE), {
+  const trucks = useSWR(MONITOR_KEYS.trucks, () => listTrucks(1, PAGE_SIZE), {
     ...MONITOR_SWR,
     onSuccess: markUpdated,
   })
-  const freights = useSWR("monitor-freights", listActiveFreights, MONITOR_SWR)
-  const drivers = useSWR("monitor-drivers", () => listDrivers(1, PAGE_SIZE), MONITOR_SWR)
-  const alerts = useSWR(
-    "monitor-maintenance-alerts",
-    () => getMaintenanceAlerts(ATTENTION_WINDOW_DAYS),
-    MONITOR_SWR,
-  )
+  const freights = useSWR(MONITOR_KEYS.freights, listActiveFreights, MONITOR_SWR)
+  const drivers = useSWR(MONITOR_KEYS.drivers, () => listDrivers(1, PAGE_SIZE), MONITOR_SWR)
+  const alerts = useSWR(MONITOR_KEYS.alerts, fetchMaintenanceAlerts, MONITOR_SWR)
 
   const items = useMemo(() => {
     if (!trucks.data) return []
@@ -103,6 +118,8 @@ export function useFleetMonitor(): FleetMonitorData {
 
   return {
     items,
+    freights: freights.data?.items ?? EMPTY_FREIGHTS,
+    drivers: drivers.data?.items ?? EMPTY_DRIVERS,
     counts,
     totalTrucks: trucks.data?.total ?? items.length,
     isLoading: !trucks.data && !trucks.error,

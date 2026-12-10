@@ -24,6 +24,13 @@ describe("revalidateFleetAndFreightCaches", () => {
     }
   })
 
+  it("invalida as chaves do Início (prefixo home-, em array)", () => {
+    const filter = capturedFilter()
+    expect(filter(["home-driver-freights", "drv-2"])).toBe(true)
+    expect(filter(["home-finance-due", "2026-09-11", "2026-12-17"])).toBe(true)
+    expect(filter(["xhome-driver-freights"])).toBe(false)
+  })
+
   it("mantém as chaves antigas e ignora as que não são de frota/frete", () => {
     const filter = capturedFilter()
     expect(filter("op-trucks")).toBe(true)
