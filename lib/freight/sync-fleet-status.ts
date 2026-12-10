@@ -8,6 +8,8 @@ import { invalidateFinanceCaches } from "@/lib/api/services/finance"
  */
 export function revalidateFleetAndFreightCaches(): void {
   void mutate((key) => {
+    // Monitoramento (`hooks/use-fleet-monitor`): monitor-trucks, monitor-freights...
+    if (typeof key === "string" && key.startsWith("monitor-")) return true
     if (
       key === "op-freights" ||
       key === "op-trucks" ||

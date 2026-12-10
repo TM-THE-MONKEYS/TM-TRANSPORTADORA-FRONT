@@ -29,7 +29,7 @@ Microinteração de card clicável: `LIST_CARD_INTERACTIVE` / `ClickableListCard
 - **Tema:** light/dark via `next-themes` (preferência do usuário; tokens em `:root` e `.dark`).
 - **Tokens:** `app/globals.css` — primary azul logístico The Monkeys, superfícies frias com leve wash azul, accent verde operacional, destructive, chart-1..5. Chrome (`--chrome` / `bg-chrome`): header, nav strip e footer — greige neutro no light (não branco puro), grafite no dark.
 - **Atmosfera:** wash radial sutil no `body` (primary ~5–8%); chrome com borda/sombra em tom primary; item ativo da sidebar com barra primary.
-- **Canvas de vidro (app autenticado):** `AppCanvas` (`components/layout/app-canvas.tsx`) / classes `.app-canvas` ≈ `.dashboard-canvas`. `ListPage` envolve canvas por default. Home (foto) usa `glass-hero`, sem canvas. Auth fica em `Card` default.
+- **Canvas de vidro (app autenticado):** `AppCanvas` (`components/layout/app-canvas.tsx`) / classes `.app-canvas` ≈ `.dashboard-canvas`. `ListPage` envolve canvas por default. Home (foto, motorista/cliente) usa `glass-hero`, sem canvas. Auth fica em `Card` default.
 - **Status semânticos:** `--status-neutral|info|warning|progress|success|danger|caution` (nome por função, não por cor). Classes Tailwind: `bg-status-*`, `text-status-*`.
 - **Mapa único de status:** `lib/ui/status-colors.ts` — tom por frete/caminhão/motorista/financeiro/manutenção/tracking. Badges, dots, barras e gráficos devem reutilizar este módulo (nunca hardcode `violet-*` / `emerald-*` etc.).
 - **Semântica financeira:** `SEMANTIC.positive` / `SEMANTIC.negative` / superfícies `caution*` / `warning*` / `progress*`.
@@ -76,9 +76,30 @@ Microinteração de card clicável: `LIST_CARD_INTERACTIVE` / `ClickableListCard
 | Mobile (`< md`) | `Sheet` + `AppSidebar` | Hambúrguer no header abre/fecha o drawer |
 | Header | `AppHeader` | Hambúrguer (toggle), logo The Monkeys + `navbarBrand`, `CommandPalette`, menu do usuário |
 | Command palette | `CommandPalette` | Ctrl/Cmd+K e botão “Buscar…” no header |
-| Pós-login | `/dashboard/home` | Redirect permanente para `/dashboard` (não duplica menu) |
+| Pós-login | `getDefaultHomeRoute(role)` | Admin → `/dashboard` (Monitoramento); operacional/operador → `/dashboard/fretes`; financeiro → `/dashboard/financeiro`; motorista, cliente e papel desconhecido → `/dashboard/home` |
+| Home antiga | `/dashboard/home` | Só para motorista, cliente e papel desconhecido (com item no menu deles; sempre abre). Para os demais, redireciona à rota padrão do papel |
 
-Rotas de menu vêm de `getAllowedNavRoutes` (RBAC). A rota `HOME_NAV_ROUTE` (`/dashboard/home`) é filtrada na sidebar — o item “Dashboard” cobre a landing.
+Rotas de menu vêm de `getAllowedNavRoutes` (RBAC); a Home só entra para quem cai nela. Ordem: Monitoramento (só admin), Fretes, Frota, Motoristas, Manutenção, Abastecimento, Financeiro. RBAC de UI não é fronteira de segurança; o back continua validando cada endpoint.
+
+## Monitoramento (`/dashboard`, só admin)
+
+Tela de "olhar a operação agora": cabeçalho → contadores → filtros → grade de cards por caminhão. Sem KPIs financeiros (link "Ver financeiro" para quem tem `finance:read`).
+
+| Estado | Regra (`lib/fleet/monitor-status.ts`) | Tom | Ícone | Texto |
+|---|---|---|---|---|
+| Em viagem | `truck.status === "em_viagem"` (back); frete em curso com KM inicial, se veio na lista | verde (`success`) | `Truck` | "Em viagem" |
+| Aguardando início | frete confirmado/em coleta/em transporte com o caminhão e sem KM inicial | amarelo (`warning`) | `Clock` | "Viagem atribuída, não iniciada" |
+| Parado | disponível e sem frete | vermelho (`danger`) | `CirclePause` | "Parado" |
+| Manutenção | `em_manutencao` | amarelo (`warning`) | `Wrench` | "Em manutenção" |
+| Inativo | `inativo` (só no filtro "Todos") | cinza (`neutral`) | `CircleOff` | "Inativo" |
+
+- **Cor nunca é o único sinal:** todo estado tem bolinha + ícone + texto, e a borda esquerda do card repete o tom.
+- Mapa próprio `MONITOR_STATE_TONE`. Na Frota, `TRUCK_STATUS_TONE` continua (disponível = verde), porque lá a pergunta é "disponível para frete?".
+- Selos amarelos (aviso dentro do card, não mudam o estado nem os contadores): manutenção prevista em ≤ 30 dias e CNH do motorista do frete vencida ou vencendo em ≤ 30 dias.
+- Contadores batem com a cor dos cards: Em viagem (verde) + Parados (vermelho) + Atenção (amarelo) + inativos (cinza, citados no Total) = Total.
+- "Atualizado há X" no card usa `updated_at` do frete (a lista ainda não traz a hora de início da viagem).
+- Waze / Google Maps: só cidade/UF do destino, URL-encoded, nova aba com `rel="noopener noreferrer"`, sem API key (`lib/navigation/route-links.ts`).
+- Atualiza a cada 60 s, ao voltar o foco e no botão "Atualizar agora"; filtro na URL (`?estado=em_viagem|parados|atencao`).
 
 ## Padrões por tipo de tela
 

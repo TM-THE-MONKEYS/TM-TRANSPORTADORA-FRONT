@@ -4,6 +4,7 @@ import {
   Home,
   LayoutDashboard,
   Package,
+  Radar,
   Truck,
   Users,
   Wrench,
@@ -12,7 +13,7 @@ import {
 
 export const NAV_ICON_MAP: Record<string, LucideIcon> = {
   "/dashboard/home": Home,
-  "/dashboard": LayoutDashboard,
+  "/dashboard": Radar,
   "/dashboard/fretes": Package,
   "/dashboard/frota": Truck,
   "/dashboard/motoristas": Users,
