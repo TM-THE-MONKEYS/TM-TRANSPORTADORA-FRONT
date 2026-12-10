@@ -33,9 +33,7 @@ export function AppHeader() {
   const { user, logout } = useAuth()
   const mounted = useIsClient()
 
-  const homeRoute = user
-    ? getDefaultHomeRoute(user.role, user.permissions)
-    : "/dashboard/home"
+  const homeRoute = getDefaultHomeRoute()
   const roleLabel = getUserRoleLabel(user?.role)
   const logoSrc =
     mounted && resolvedTheme === "dark"

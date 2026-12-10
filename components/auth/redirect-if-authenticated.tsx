@@ -14,7 +14,7 @@ export function RedirectIfAuthenticated() {
     if (isReady && isAuthenticated && user) {
       const target = user.must_change_password
         ? "/dashboard/conta/alterar-senha"
-        : getDefaultHomeRoute(user.role, user.permissions)
+        : getDefaultHomeRoute()
       router.replace(target)
     }
   }, [isReady, isAuthenticated, user, router])

@@ -1,5 +1,5 @@
-import { RoleHomeRedirect } from "@/components/layout/role-home-redirect"
+import { HomeHub } from "@/components/dashboard/home-hub"
 
 export default function HomePage() {
-  return <RoleHomeRedirect />
+  return <HomeHub />
 }

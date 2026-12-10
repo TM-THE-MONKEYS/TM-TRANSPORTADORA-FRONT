@@ -403,7 +403,7 @@ export function DadosView() {
   useEffect(() => {
     if (!isReady) return
     if (!user || !isAdmin) {
-      router.replace(getDefaultHomeRoute(user?.role ?? "cliente", user?.permissions))
+      router.replace(getDefaultHomeRoute())
     }
   }, [isReady, user, isAdmin, router])
 
