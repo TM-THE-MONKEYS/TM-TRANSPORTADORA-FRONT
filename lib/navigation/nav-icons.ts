@@ -1,6 +1,7 @@
 import {
   DollarSign,
   Fuel,
+  Home,
   LayoutDashboard,
   Package,
   Radar,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react"
 
 export const NAV_ICON_MAP: Record<string, LucideIcon> = {
+  "/dashboard/home": Home,
   "/dashboard": Radar,
   "/dashboard/fretes": Package,
   "/dashboard/frota": Truck,

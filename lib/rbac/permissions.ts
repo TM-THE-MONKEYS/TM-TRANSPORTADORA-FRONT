@@ -78,8 +78,8 @@ export type NavRoute = {
 }
 
 /**
- * Home antiga (foto + atalhos). Saiu do menu de todos (brief Monitoramento, D8);
- * a rota continua acessível só para redirecionar à rota padrão do papel.
+ * Home antiga (foto + atalhos). Fica só para motorista, cliente e papel
+ * desconhecido (D8); para os demais, a rota redireciona à rota padrão do papel.
  */
 export const HOME_NAV_ROUTE: NavRoute = {
   href: "/dashboard/home",
@@ -141,14 +141,16 @@ export function canAccessRoute(
   return hasPermission(userPermissions, role, permission)
 }
 
-/** Primeiro módulo preferido por papel (D8). Demais papéis: primeiro módulo permitido. */
-const PREFERRED_HOME_BY_ROLE: Partial<Record<UserRole, string>> = {
+/**
+ * Rota inicial por papel (D8): admin → Monitoramento, operacional → Fretes,
+ * financeiro → Financeiro. Motorista, cliente e qualquer papel desconhecido
+ * continuam na Home antiga, que sempre abre (nunca tela em branco).
+ */
+const HOME_BY_ROLE: Partial<Record<UserRole, string>> = {
   operacional: "/dashboard/fretes",
   operador: "/dashboard/fretes",
   financeiro: "/dashboard/financeiro",
 }
-
-const FALLBACK_HOME_ROUTE = "/dashboard/fretes"
 
 /** Rota inicial após login, na Home antiga e quando o guard bloqueia acesso. */
 export function getDefaultHomeRoute(
@@ -156,24 +158,27 @@ export function getDefaultHomeRoute(
   userPermissions?: string[],
 ): string {
   if (isAdminRole(role)) return MONITOR_ROUTE
-
-  const preferred = PREFERRED_HOME_BY_ROLE[role]
+  const preferred = HOME_BY_ROLE[role]
   if (preferred && canAccessRoute(preferred, role, userPermissions)) return preferred
-
-  const first = getAllowedNavRoutes(role, userPermissions)[0]
-  return first?.href ?? FALLBACK_HOME_ROUTE
+  return HOME_NAV_ROUTE.href
 }
 
-export const NAV_ROUTES: NavRoute[] = [...DASHBOARD_MODULE_ROUTES]
+/** A Home antiga só existe para quem cai nela (motorista, cliente, papel desconhecido). */
+export function usesLegacyHome(role: UserRole, userPermissions?: string[]): boolean {
+  return getDefaultHomeRoute(role, userPermissions) === HOME_NAV_ROUTE.href
+}
 
-/** Itens do menu (sem a Home). Monitoramento só para admin. */
+export const NAV_ROUTES: NavRoute[] = [HOME_NAV_ROUTE, ...DASHBOARD_MODULE_ROUTES]
+
+/** Itens do menu. Monitoramento só para admin; Home só para quem cai nela. */
 export function getAllowedNavRoutes(
   role: UserRole,
   userPermissions?: string[],
 ): NavRoute[] {
   if (isAdminRole(role)) return DASHBOARD_MODULE_ROUTES
-  return DASHBOARD_MODULE_ROUTES.filter(
+  const modules = DASHBOARD_MODULE_ROUTES.filter(
     (route) =>
       route.href !== MONITOR_ROUTE && hasPermission(userPermissions, role, route.permission),
   )
+  return usesLegacyHome(role, userPermissions) ? [HOME_NAV_ROUTE, ...modules] : modules
 }

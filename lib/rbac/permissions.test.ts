@@ -6,6 +6,7 @@ import {
   HOME_NAV_ROUTE,
   MONITOR_ROUTE,
   permissionsForRole,
+  usesLegacyHome,
 } from "./permissions"
 import type { UserRole } from "@/types"
 
@@ -43,9 +44,17 @@ describe("Monitoramento só para admin", () => {
   })
 })
 
-describe("Home fora do menu (D8)", () => {
-  it.each(["admin", ...NON_ADMIN] as UserRole[])("%s não tem Home no menu", (role) => {
-    expect(navHrefs(role)).not.toContain(HOME_NAV_ROUTE.href)
+describe("Home (D8)", () => {
+  it.each(["admin", "operacional", "operador", "financeiro"] as UserRole[])(
+    "%s não tem Home no menu",
+    (role) => {
+      expect(navHrefs(role)).not.toContain(HOME_NAV_ROUTE.href)
+    },
+  )
+
+  it.each(["motorista", "cliente"] as UserRole[])("%s mantém a Home no menu, como antes", (role) => {
+    expect(navHrefs(role)[0]).toBe(HOME_NAV_ROUTE.href)
+    expect(usesLegacyHome(role, permissionsForRole(role))).toBe(true)
   })
 
   it("menu do admin na ordem do brief", () => {
@@ -71,8 +80,8 @@ describe("rota padrão por papel", () => {
     ["operacional", "/dashboard/fretes"],
     ["operador", "/dashboard/fretes"],
     ["financeiro", "/dashboard/financeiro"],
-    ["motorista", "/dashboard/fretes"],
-    ["cliente", "/dashboard/fretes"],
+    ["motorista", HOME_NAV_ROUTE.href],
+    ["cliente", HOME_NAV_ROUTE.href],
   ] as [UserRole, string][])("%s → %s", (role, expected) => {
     expect(getDefaultHomeRoute(role, permissionsForRole(role))).toBe(expected)
   })
@@ -81,7 +90,15 @@ describe("rota padrão por papel", () => {
     const perms = permissionsForRole(role)
     const home = getDefaultHomeRoute(role, perms)
     expect(home).not.toBe(MONITOR_ROUTE)
-    expect(home).not.toBe(HOME_NAV_ROUTE.href)
     expect(canAccessRoute(home, role, perms)).toBe(true)
+  })
+
+  it.each(["", "gerente", "ADMIN_FAKE"])("papel desconhecido '%s' cai na Home, que sempre abre", (role) => {
+    const r = role as UserRole
+    const home = getDefaultHomeRoute(r, permissionsForRole(r))
+    expect(home).toBe(HOME_NAV_ROUTE.href)
+    expect(canAccessRoute(home, r, [])).toBe(true)
+    expect(canAccessRoute(MONITOR_ROUTE, r, [])).toBe(false)
+    expect(getAllowedNavRoutes(r, [])).toEqual([HOME_NAV_ROUTE])
   })
 })
