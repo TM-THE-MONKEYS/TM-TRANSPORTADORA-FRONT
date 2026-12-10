@@ -63,9 +63,16 @@ export type FleetMonitorData = {
   totalTrucks: number
   isLoading: boolean
   error: unknown
+  /**
+   * Fretes, motoristas ou alertas ainda na primeira carga: contagens e
+   * pendências ainda não são confiáveis.
+   */
+  detailsLoading: boolean
   /** Fretes, motoristas ou alertas falharam: caminhões aparecem só com o status do back. */
   detailsUnavailable: boolean
   freightsTruncated: boolean
+  /** Mais motoristas do que uma página (100): CNHs fora da lista não aparecem. */
+  driversTruncated: boolean
   isValidating: boolean
   lastUpdated: Date | null
   refresh: () => void
@@ -124,8 +131,10 @@ export function useFleetMonitor(): FleetMonitorData {
     totalTrucks: trucks.data?.total ?? items.length,
     isLoading: !trucks.data && !trucks.error,
     error: trucks.data ? undefined : trucks.error,
+    detailsLoading: [freights, drivers, alerts].some((r) => !r.data && !r.error),
     detailsUnavailable: Boolean(freights.error || drivers.error || alerts.error),
     freightsTruncated: freights.data?.truncated ?? false,
+    driversTruncated: drivers.data ? (drivers.data.total ?? 0) > drivers.data.items.length : false,
     isValidating: trucks.isValidating || freights.isValidating,
     lastUpdated,
     refresh,

@@ -2,6 +2,7 @@
 
 import { useHomeOps } from "@/hooks/use-home-ops"
 import { opsPhrase } from "@/lib/home/greeting"
+import { incompleteReason } from "@/lib/home/incomplete"
 import { PENDING_SEE_ALL } from "@/lib/home/pending-items"
 import type { QuickAction } from "@/lib/home/quick-actions"
 import { opsTodayStats } from "@/lib/home/today-stats"
@@ -51,8 +52,9 @@ export function OpsHome({ greeting, actions }: { greeting: GreetingProps; action
         <NeedsYouList
           items={d?.pending ?? []}
           seeAllHref={PENDING_SEE_ALL.ops}
-          isLoading={ops.isLoading}
+          isLoading={ops.isLoading || (!ops.error && ops.alertsLoading)}
           error={ops.error}
+          incomplete={incompleteReason({ unavailable: ops.alertsUnavailable, truncated: Boolean(d?.truncated) })}
           onRetry={ops.retry}
         />
       }

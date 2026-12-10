@@ -5,6 +5,7 @@ import { MonitorUpdatedAt } from "@/components/dashboard/monitor-updated-at"
 import { useFleetMonitor } from "@/hooks/use-fleet-monitor"
 import { countFreights } from "@/lib/home/freights"
 import { adminPhrase } from "@/lib/home/greeting"
+import { incompleteReason, monitorIncompleteNote } from "@/lib/home/incomplete"
 import { adminPendingItems, PENDING_SEE_ALL } from "@/lib/home/pending-items"
 import type { QuickAction } from "@/lib/home/quick-actions"
 import { adminTodayStats } from "@/lib/home/today-stats"
@@ -34,18 +35,26 @@ export function AdminHome({ greeting, actions }: { greeting: GreetingProps; acti
     [monitor.items, monitor.freights, monitor.drivers],
   )
 
-  const note = monitor.freightsTruncated
-    ? "Lista de fretes ativos incompleta (mais de 100 por status)."
-    : monitor.detailsUnavailable && !monitor.error
-      ? "Detalhes das viagens indisponíveis no momento; os números usam o status dos caminhões."
-      : null
+  // Contagens e pendências dependem de fretes, motoristas e alertas: espera
+  // a primeira carga deles em vez de mostrar zeros (e "Tudo em dia") falsos.
+  const isLoading = monitor.isLoading || (!monitor.error && monitor.detailsLoading)
+  const note = monitorIncompleteNote({
+    hasError: Boolean(monitor.error),
+    detailsUnavailable: monitor.detailsUnavailable,
+    freightsTruncated: monitor.freightsTruncated,
+    driversTruncated: monitor.driversTruncated,
+  })
+  const incomplete = incompleteReason({
+    unavailable: monitor.detailsUnavailable,
+    truncated: monitor.freightsTruncated || monitor.driversTruncated || monitor.totalTrucks > monitor.items.length,
+  })
 
   return (
     <HomeLayout
       greeting={
         <HomeGreeting
           {...greeting}
-          phrase={monitor.isLoading ? null : monitor.error ? "Não foi possível ler a frota agora." : adminPhrase(monitor.counts)}
+          phrase={isLoading ? null : monitor.error ? "Não foi possível ler a frota agora." : adminPhrase(monitor.counts)}
           aside={
             <MonitorUpdatedAt
               lastUpdated={monitor.lastUpdated}
@@ -58,7 +67,7 @@ export function AdminHome({ greeting, actions }: { greeting: GreetingProps; acti
       today={
         <TodayStats
           stats={stats}
-          isLoading={monitor.isLoading}
+          isLoading={isLoading}
           error={monitor.error}
           onRetry={monitor.refresh}
           note={note}
@@ -68,8 +77,9 @@ export function AdminHome({ greeting, actions }: { greeting: GreetingProps; acti
         <NeedsYouList
           items={pending}
           seeAllHref={PENDING_SEE_ALL.admin}
-          isLoading={monitor.isLoading}
+          isLoading={isLoading}
           error={monitor.error}
+          incomplete={incomplete}
           onRetry={monitor.refresh}
         />
       }

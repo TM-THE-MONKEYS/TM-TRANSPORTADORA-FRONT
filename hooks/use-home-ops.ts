@@ -42,6 +42,8 @@ export function useHomeOps() {
     data,
     isLoading: !freights.data && !freights.error,
     error: freights.data ? undefined : freights.error,
+    /** Alertas ainda na primeira carga: as pendências de manutenção não chegaram. */
+    alertsLoading: !alerts.data && !alerts.error,
     alertsUnavailable: Boolean(alerts.error),
     retry: () => {
       void freights.mutate()

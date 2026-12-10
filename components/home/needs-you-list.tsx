@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRight, ChevronRight, CircleCheckBig } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { IncompleteReason } from "@/lib/home/incomplete"
 import { limitPending, type PendingItem } from "@/lib/home/pending-items"
 import { statusSoftClass } from "@/lib/ui/status-colors"
 import { cn } from "@/lib/utils"
@@ -45,12 +46,21 @@ function PendingRow({ item }: { item: PendingItem }) {
   )
 }
 
-/** "Precisa de você": até 5 pendências + "Ver todas (N)". */
+const INCOMPLETE_FOOTNOTE: Record<Exclude<IncompleteReason, null>, string> = {
+  unavailable: "Parte dos dados não carregou: pode haver outras pendências.",
+  truncated: "Lista lida em parte (limite de 100 por consulta): pode haver outras pendências.",
+}
+
+/**
+ * "Precisa de você": até 5 pendências + "Ver todas (N)". Só diz "Tudo em dia"
+ * com todos os dados lidos (`incomplete` nulo).
+ */
 export function NeedsYouList({
   items,
   seeAllHref,
   isLoading,
   error,
+  incomplete = null,
   onRetry,
   delay = 120,
   className,
@@ -59,6 +69,7 @@ export function NeedsYouList({
   seeAllHref: string
   isLoading?: boolean
   error?: unknown
+  incomplete?: IncompleteReason
   onRetry: () => void
   delay?: number
   className?: string
@@ -92,6 +103,12 @@ export function NeedsYouList({
         </ul>
       ) : error ? (
         <HomeBlockError message="Não foi possível carregar as pendências." onRetry={onRetry} />
+      ) : visible.length === 0 && incomplete === "unavailable" ? (
+        <HomeBlockError message="Não foi possível conferir todas as pendências agora." onRetry={onRetry} />
+      ) : visible.length === 0 && incomplete === "truncated" ? (
+        <p role="status" className="rounded-xl bg-foreground/[0.04] px-4 py-5 text-sm text-muted-foreground">
+          Nenhuma pendência entre os itens lidos, mas a lista veio incompleta (limite de 100 por consulta).
+        </p>
       ) : visible.length === 0 ? (
         <div className="flex items-center gap-3 rounded-xl bg-status-success/[0.07] px-4 py-5">
           <CircleCheckBig className="size-6 shrink-0 text-status-success" aria-hidden />
@@ -114,6 +131,11 @@ export function NeedsYouList({
               Ver todas ({total})
               <ArrowRight className="size-4" aria-hidden />
             </Link>
+          ) : null}
+          {incomplete ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {INCOMPLETE_FOOTNOTE[incomplete]}
+            </p>
           ) : null}
         </>
       )}
