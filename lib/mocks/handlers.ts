@@ -204,6 +204,12 @@ export async function mockDeleteImplement(truckId: string, implementId: string):
   )
 }
 
+/** Mock de GET /drivers/catalog: só id, nome e comissão. */
+export async function mockDriverCatalog(): Promise<{ id: string; name: string; commission_pct?: number }[]> {
+  await delay(100)
+  return mockStore.drivers.map((d) => ({ id: d.id, name: d.name, commission_pct: d.commission_pct }))
+}
+
 export async function mockListDrivers(
   page = 1,
   pageSize = 20,
