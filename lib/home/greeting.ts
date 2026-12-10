@@ -52,8 +52,8 @@ export function adminPhrase({ emViagem, atencao }: { emViagem: number; atencao: 
 
 /**
  * Operador. `entregasHoje = null` quando a lista de fretes não traz o prazo
- * (o ListItem do back ainda não envia `deadline_at`): a frase usa as viagens
- * não iniciadas no lugar, em vez de afirmar "0 entregas".
+ * (back antigo, sem a chave `deadline_at` no ListItem): a frase usa as
+ * viagens não iniciadas e sem motorista no lugar, em vez de afirmar "0 entregas".
  */
 export function opsPhrase({
   ativos,

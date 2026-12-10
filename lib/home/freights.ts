@@ -1,9 +1,10 @@
 /**
  * Contagens de fretes do Início (operador e admin). Puro.
  *
- * O ListItem de `/freights` traz `km_inicial` e `driver_id`, mas ainda não
- * traz `deadline_at`: sem o campo na lista, "entregas hoje" e "atrasados"
- * ficam `null` (desconhecido) em vez de 0.
+ * O ListItem de `/freights` traz `km_inicial`, `driver_id` e `deadline_at`
+ * (`YYYY-MM-DD`, dia civil de São Paulo, ou `null`), comparado com o "hoje"
+ * de São Paulo (`./day`). Se a chave faltar (back antigo), "entregas hoje" e
+ * "atrasados" ficam `null` (desconhecido) em vez de 0.
  */
 import { isFreightInTransit, isTripStarted, needsTripStart } from "@/lib/freight/active-trip"
 import type { FreightOrder } from "@/types"
