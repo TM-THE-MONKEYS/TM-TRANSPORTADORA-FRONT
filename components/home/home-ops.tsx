@@ -29,7 +29,7 @@ export function OpsHome({ greeting, actions }: { greeting: GreetingProps; action
               ? null
               : ops.error || !d
                 ? "Não foi possível ler os fretes agora."
-                : opsPhrase({ ativos: d.counts.ativos, entregasHoje: d.counts.entregasHoje, naoIniciadas: d.counts.naoIniciadas })
+                : opsPhrase({ ativos: d.counts.ativos, entregasHoje: d.counts.entregasHoje, naoIniciadas: d.counts.naoIniciadas, semMotorista: d.counts.semMotorista })
           }
         />
       }

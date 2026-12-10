@@ -58,15 +58,22 @@ describe("frase do dia", () => {
   })
 
   it("operador: entregas hoje quando o prazo é conhecido", () => {
-    expect(opsPhrase({ ativos: 5, entregasHoje: 2, naoIniciadas: 1 })).toBe("5 fretes ativos, 2 entregas previstas hoje.")
-    expect(opsPhrase({ ativos: 1, entregasHoje: 1, naoIniciadas: 0 })).toBe("1 frete ativo, 1 entrega prevista hoje.")
-    expect(opsPhrase({ ativos: 3, entregasHoje: 0, naoIniciadas: 0 })).toBe("3 fretes ativos, nenhuma entrega prevista hoje.")
+    expect(opsPhrase({ ativos: 5, entregasHoje: 2, naoIniciadas: 1, semMotorista: 0 })).toBe("5 fretes ativos, 2 entregas previstas hoje.")
+    expect(opsPhrase({ ativos: 1, entregasHoje: 1, naoIniciadas: 0, semMotorista: 0 })).toBe("1 frete ativo, 1 entrega prevista hoje.")
+    expect(opsPhrase({ ativos: 3, entregasHoje: 0, naoIniciadas: 0, semMotorista: 0 })).toBe("3 fretes ativos, nenhuma entrega prevista hoje.")
   })
 
   it("operador: sem prazo na lista não afirma '0 entregas'", () => {
-    expect(opsPhrase({ ativos: 4, entregasHoje: null, naoIniciadas: 2 })).toBe("4 fretes ativos, 2 aguardando início.")
-    expect(opsPhrase({ ativos: 4, entregasHoje: null, naoIniciadas: 0 })).toBe("4 fretes ativos, todos em andamento.")
-    expect(opsPhrase({ ativos: 0, entregasHoje: null, naoIniciadas: 0 })).toBe("Nenhum frete ativo agora.")
+    expect(opsPhrase({ ativos: 4, entregasHoje: null, naoIniciadas: 2, semMotorista: 0 })).toBe("4 fretes ativos, 2 aguardando início.")
+    expect(opsPhrase({ ativos: 4, entregasHoje: null, naoIniciadas: 0, semMotorista: 0 })).toBe("4 fretes ativos, todos em andamento.")
+    expect(opsPhrase({ ativos: 0, entregasHoje: null, naoIniciadas: 0, semMotorista: 0 })).toBe("Nenhum frete ativo agora.")
+  })
+
+  it("frete sem motorista impede o \"todos em andamento\"", () => {
+    expect(opsPhrase({ ativos: 4, entregasHoje: null, naoIniciadas: 0, semMotorista: 1 })).toBe("4 fretes ativos, 1 sem motorista.")
+    expect(opsPhrase({ ativos: 4, entregasHoje: null, naoIniciadas: 2, semMotorista: 1 })).toBe(
+      "4 fretes ativos, 2 aguardando início, 1 sem motorista.",
+    )
   })
 
   it("financeiro", () => {

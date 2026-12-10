@@ -59,10 +59,12 @@ export function opsPhrase({
   ativos,
   entregasHoje,
   naoIniciadas,
+  semMotorista,
 }: {
   ativos: number
   entregasHoje: number | null
   naoIniciadas: number
+  semMotorista: number
 }): string {
   if (ativos === 0) return "Nenhum frete ativo agora."
   const base = plural(ativos, "frete ativo", "fretes ativos")
@@ -70,8 +72,13 @@ export function opsPhrase({
     if (entregasHoje === 0) return `${base}, nenhuma entrega prevista hoje.`
     return `${base}, ${plural(entregasHoje, "entrega prevista", "entregas previstas")} hoje.`
   }
-  if (naoIniciadas === 0) return `${base}, todos em andamento.`
-  return `${base}, ${naoIniciadas} aguardando início.`
+  // "Todos em andamento" só sem frete parado: sem motorista também não anda.
+  const parados = [
+    naoIniciadas > 0 ? `${naoIniciadas} aguardando início` : null,
+    semMotorista > 0 ? `${semMotorista} sem motorista` : null,
+  ].filter(Boolean)
+  if (parados.length === 0) return `${base}, todos em andamento.`
+  return `${base}, ${parados.join(", ")}.`
 }
 
 export function financePhrase(aReceber7d: number, formatMoney: (v: number) => string): string {
