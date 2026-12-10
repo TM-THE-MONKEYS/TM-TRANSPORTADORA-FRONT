@@ -79,9 +79,14 @@ export function financePhrase(aReceber7d: number, formatMoney: (v: number) => st
   return `${formatMoney(aReceber7d)} a receber nos próximos 7 dias.`
 }
 
+/** Em curso (KM inicial registrado) → "Em viagem: A → B"; senão, a próxima. */
 export function driverPhrase(
-  trip: Pick<FreightOrder, "origin_city" | "origin_state" | "destination_city" | "destination_state" | "stops"> | null | undefined,
+  trip:
+    | Pick<FreightOrder, "origin_city" | "origin_state" | "destination_city" | "destination_state" | "stops" | "km_inicial">
+    | null
+    | undefined,
 ): string {
   if (!trip) return "Nenhuma viagem atribuída."
-  return `Sua próxima viagem: ${formatFreightRouteShort({ ...trip, stops: [] })}.`
+  const route = formatFreightRouteShort({ ...trip, stops: [] })
+  return trip.km_inicial != null ? `Em viagem: ${route}.` : `Sua próxima viagem: ${route}.`
 }

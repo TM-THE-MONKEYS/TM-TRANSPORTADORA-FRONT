@@ -76,9 +76,9 @@ describe("frase do dia", () => {
   })
 
   it("motorista", () => {
-    expect(
-      driverPhrase({ origin_city: "Campinas", origin_state: "SP", destination_city: "Santos", destination_state: "SP", stops: [] }),
-    ).toBe("Sua próxima viagem: Campinas/SP → Santos/SP.")
+    const trip = { origin_city: "Campinas", origin_state: "SP", destination_city: "Santos", destination_state: "SP", stops: [] }
+    expect(driverPhrase({ ...trip, km_inicial: null })).toBe("Sua próxima viagem: Campinas/SP → Santos/SP.")
+    expect(driverPhrase({ ...trip, km_inicial: 1200 })).toBe("Em viagem: Campinas/SP → Santos/SP.")
     expect(driverPhrase(null)).toBe("Nenhuma viagem atribuída.")
   })
 })

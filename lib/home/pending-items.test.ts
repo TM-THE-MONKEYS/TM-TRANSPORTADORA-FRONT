@@ -144,6 +144,10 @@ describe("opsPendingItems", () => {
   it("atraso diz desde quando", () => {
     expect(out[1].title).toBe("OF-L atrasado desde 08/12")
   })
+
+  it("não iniciada mostra a rota, sem repetir o código", () => {
+    expect(out[2]).toMatchObject({ title: "OF-S · viagem não iniciada", detail: "Campinas/SP → Santos/SP" })
+  })
 })
 
 describe("financeiro", () => {

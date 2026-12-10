@@ -70,7 +70,7 @@ export function DriverHome({
           onFinish={setFinishing}
         />
       }
-      side={driverId ? <QuickActions actions={actions} title="Atalhos" size="lg" delay={120} /> : null}
+      side={driverId ? <QuickActions actions={actions} title="Atalhos" size="lg" highlightFirst={false} delay={120} /> : null}
       footer={
         <>
           <StartTripDialog

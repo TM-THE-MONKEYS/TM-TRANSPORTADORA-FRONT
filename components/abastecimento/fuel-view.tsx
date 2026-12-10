@@ -99,7 +99,6 @@ export function FuelView() {
   const drivers = driversPage?.items ?? []
   const currentDriverId = user ? resolveDriverIdForUser(user, drivers) : null
   const canRegisterFuel = (isMotorista && Boolean(currentDriverId)) || canManageFuel
-  useFocusNewForm(newFormRef, canRegisterFuel)
   /** Escopo motorista: nunca listar fretes/abastecimentos de outros. */
   const scopedDriverId = isMotorista ? currentDriverId : undefined
 
@@ -118,6 +117,8 @@ export function FuelView() {
     () =>
       listAllFuelRefills(1, 100, competencia, scopedDriverId ? { driverId: scopedDriverId } : undefined),
   )
+
+  useFocusNewForm(newFormRef, canRegisterFuel && freightsPage != null)
 
   const eligibleFreights = useMemo(() => {
     if (!freightsPage?.items) return []

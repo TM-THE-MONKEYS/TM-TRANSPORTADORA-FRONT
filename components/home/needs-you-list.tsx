@@ -107,7 +107,7 @@ export function NeedsYouList({
             <Link
               href={seeAllHref}
               className={cn(
-                "-mx-2 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1.5 text-sm font-medium text-primary hover:underline",
+                "-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-medium text-primary hover:underline",
                 HOME_FOCUS,
               )}
             >

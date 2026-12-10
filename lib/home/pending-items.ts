@@ -146,13 +146,14 @@ function noDriverItem(f: FreightOrder): PendingItem {
   }
 }
 
-function notStartedItem(f: FreightOrder, prefix: string, driverName?: string): PendingItem {
+/** `detail` padrão: código + motorista (admin, título com a placa). */
+function notStartedItem(f: FreightOrder, prefix: string, detail?: string): PendingItem {
   return {
     id: `notstarted:${f.id}`,
     kind: "trip_not_started",
     tone: "warning",
     title: `${prefix} · viagem não iniciada`,
-    detail: [f.code, driverName].filter(Boolean).join(" · "),
+    detail,
     href: `/dashboard/fretes/${f.id}`,
     actionLabel: "Ver",
     date: f.deadline_at ?? null,
@@ -177,7 +178,7 @@ export function adminPendingItems(input: {
 
   for (const t of trucks) {
     if (t.state === "aguardando_inicio" && t.freight) {
-      push(notStartedItem(t.freight, t.truck.plate, t.driverName))
+      push(notStartedItem(t.freight, t.truck.plate, [t.freight.code, t.driverName].filter(Boolean).join(" · ")))
     }
     for (const flag of t.flags) {
       if (flag.kind !== "manutencao") continue
@@ -212,7 +213,7 @@ export function opsPendingItems(input: {
         actionLabel: "Ver",
         date: f.deadline_at ?? null,
       })
-    } else if (isAssignedNotStarted(f)) items.push(notStartedItem(f, f.code))
+    } else if (isAssignedNotStarted(f)) items.push(notStartedItem(f, f.code, formatFreightRouteShort(f)))
   }
   for (const m of alerts) {
     if (m.status === "concluida" || m.status === "cancelada") continue

@@ -42,7 +42,7 @@ export function FleetStrip({
         <Link
           href="/dashboard"
           className={cn(
-            "-mr-2 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-primary hover:underline",
+            "-mr-2 -mt-2.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline",
             HOME_FOCUS,
           )}
         >

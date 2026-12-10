@@ -22,7 +22,8 @@ export function useNewFormParam() {
 
 /**
  * Com `?novo=1`, rola até o formulário da página e foca o primeiro campo;
- * depois tira o parâmetro (recarregar não repete).
+ * depois tira o parâmetro (recarregar não repete). `ready` = formulário já
+ * montado com os dados de que depende.
  */
 export function useFocusNewForm(ref: RefObject<HTMLElement | null>, ready: boolean) {
   const { isNew, clear } = useNewFormParam()
@@ -34,7 +35,12 @@ export function useFocusNewForm(ref: RefObject<HTMLElement | null>, ready: boole
     const first = ref.current.querySelector<HTMLElement>(
       'input:not([type="hidden"]):not([disabled]), button[role="combobox"]:not([disabled]), select, textarea',
     )
-    first?.focus({ preventScroll: true })
+    if (first) first.focus({ preventScroll: true })
+    else {
+      // Sem campo (ex.: nenhum frete elegível): foca o cartão, que explica o porquê.
+      ref.current.tabIndex = -1
+      ref.current.focus({ preventScroll: true })
+    }
     clear()
   }, [isNew, ready, ref, clear])
 }

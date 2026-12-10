@@ -10,6 +10,7 @@ export function QuickActions({
   title = "Ações rápidas",
   delay = 160,
   size = "default",
+  highlightFirst = true,
   className,
 }: {
   actions: QuickAction[]
@@ -17,15 +18,17 @@ export function QuickActions({
   delay?: number
   /** `lg`: alvos maiores (motorista). */
   size?: "default" | "lg"
+  /** Primeira ação cheia (azul). Desligar quando a tela já tem outra ação principal. */
+  highlightFirst?: boolean
   className?: string
 }) {
   if (actions.length === 0) return null
   return (
     <HomeSection id="quick-actions" title={title} delay={delay} className={className}>
-      <ul className={cn("grid gap-2", size === "lg" ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-1" : "grid-cols-2 lg:grid-cols-1")}>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {actions.map((a, i) => {
           const Icon = QUICK_ACTION_ICONS[a.icon]
-          const primary = i === 0
+          const primary = highlightFirst && i === 0
           return (
             <li key={a.id} className="flex">
               <Link

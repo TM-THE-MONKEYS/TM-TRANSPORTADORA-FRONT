@@ -179,7 +179,7 @@ export function DriverTripCard({
           ) : null}
         </dl>
 
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
           {action === "start" ? (
             <Button size="lg" className="h-12 px-4 text-base" onClick={() => onStart(current)}>
               <Play aria-hidden />
@@ -239,7 +239,7 @@ export function DriverTripCard({
 
         <Link
           href="/dashboard/fretes"
-          className={cn("-mx-2 inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1.5 text-sm font-medium text-primary hover:underline", HOME_FOCUS)}
+          className={cn("-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-medium text-primary hover:underline", HOME_FOCUS)}
         >
           Ver meus fretes{upcomingTotal > upcoming.length ? ` (${upcomingTotal + 1})` : ""}
           <ArrowRight className="size-4" aria-hidden />
