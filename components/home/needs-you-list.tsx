@@ -1,8 +1,11 @@
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
-import { ArrowRight, ChevronRight, CircleCheckBig } from "lucide-react"
+import { ChevronDown, ChevronRight, CircleCheckBig } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { IncompleteReason } from "@/lib/home/incomplete"
-import { limitPending, type PendingItem } from "@/lib/home/pending-items"
+import { limitPending, PENDING_LIMIT, type PendingItem } from "@/lib/home/pending-items"
 import { statusSoftClass } from "@/lib/ui/status-colors"
 import { cn } from "@/lib/utils"
 import { PENDING_ICONS } from "./home-icons"
@@ -57,7 +60,6 @@ const INCOMPLETE_FOOTNOTE: Record<Exclude<IncompleteReason, null>, string> = {
  */
 export function NeedsYouList({
   items,
-  seeAllHref,
   isLoading,
   error,
   incomplete = null,
@@ -66,7 +68,6 @@ export function NeedsYouList({
   className,
 }: {
   items: PendingItem[]
-  seeAllHref: string
   isLoading?: boolean
   error?: unknown
   incomplete?: IncompleteReason
@@ -74,7 +75,8 @@ export function NeedsYouList({
   delay?: number
   className?: string
 }) {
-  const { visible, total, hidden } = limitPending(items)
+  const [expanded, setExpanded] = useState(false)
+  const { visible, total } = limitPending(items, PENDING_LIMIT, expanded)
   return (
     <HomeSection
       id="needs-you"
@@ -119,18 +121,24 @@ export function NeedsYouList({
         </div>
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-border/60">{visible.map((i) => <PendingRow key={i.id} item={i} />)}</ul>
-          {hidden > 0 ? (
-            <Link
-              href={seeAllHref}
+          <ul id="needs-you-items" className="flex flex-col divide-y divide-border/60">{visible.map((i) => <PendingRow key={i.id} item={i} />)}</ul>
+          {total > PENDING_LIMIT ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-expanded={expanded}
+              aria-controls="needs-you-items"
               className={cn(
                 "-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-medium text-primary hover:underline",
                 HOME_FOCUS,
               )}
             >
-              Ver todas ({total})
-              <ArrowRight className="size-4" aria-hidden />
-            </Link>
+              {expanded ? "Mostrar menos" : `Ver todas (${total})`}
+              <ChevronDown
+                className={cn("size-4 transition-transform motion-reduce:transition-none", expanded && "rotate-180")}
+                aria-hidden
+              />
+            </button>
           ) : null}
           {incomplete ? (
             <p role="status" className="text-xs text-muted-foreground">

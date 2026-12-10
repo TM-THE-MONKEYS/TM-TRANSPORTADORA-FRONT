@@ -76,8 +76,12 @@ export function rankPending(items: PendingItem[], order: PendingKind[]): Pending
   })
 }
 
-/** Corta em `limit` e diz quantas ficaram de fora (para "Ver todas (N)"). */
-export function limitPending(items: PendingItem[], limit = PENDING_LIMIT) {
+/**
+ * Corta em `limit` e diz quantas ficaram de fora. "Ver todas (N)" expande a
+ * lista na própria Home (`expanded`): nenhuma outra tela mostra esses N.
+ */
+export function limitPending(items: PendingItem[], limit = PENDING_LIMIT, expanded = false) {
+  if (expanded) return { visible: items, total: items.length, hidden: 0 }
   return {
     visible: items.slice(0, limit),
     total: items.length,
@@ -283,11 +287,4 @@ export function financeTotals(entries: FinanceEntry[], now: Date, saldoMes: numb
     else aPagar7d += e.valor
   }
   return { aReceber7d, aPagar7d, vencidosCount, vencidosValor, saldoMes }
-}
-
-/** Para onde vai o "Ver todas (N)". */
-export const PENDING_SEE_ALL: Record<"admin" | "ops" | "finance", string> = {
-  admin: "/dashboard?estado=atencao",
-  ops: "/dashboard/fretes",
-  finance: "/dashboard/financeiro",
 }

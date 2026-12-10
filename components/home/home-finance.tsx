@@ -4,7 +4,6 @@ import { useMemo } from "react"
 import { useHomeFinance } from "@/hooks/use-home-finance"
 import { financePhrase } from "@/lib/home/greeting"
 import { incompleteReason } from "@/lib/home/incomplete"
-import { PENDING_SEE_ALL } from "@/lib/home/pending-items"
 import type { QuickAction } from "@/lib/home/quick-actions"
 import { financeTodayStats } from "@/lib/home/today-stats"
 import { HomeGreeting } from "./home-greeting"
@@ -55,7 +54,6 @@ export function FinanceHome({ greeting, actions }: { greeting: GreetingProps; ac
       main={
         <NeedsYouList
           items={d?.pending ?? []}
-          seeAllHref={PENDING_SEE_ALL.finance}
           isLoading={fin.isLoading}
           error={fin.error}
           incomplete={incompleteReason({ unavailable: false, truncated: Boolean(d?.truncated) })}

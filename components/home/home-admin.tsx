@@ -6,7 +6,7 @@ import { useFleetMonitor } from "@/hooks/use-fleet-monitor"
 import { countFreights } from "@/lib/home/freights"
 import { adminPhrase } from "@/lib/home/greeting"
 import { incompleteReason, monitorIncompleteNote } from "@/lib/home/incomplete"
-import { adminPendingItems, PENDING_SEE_ALL } from "@/lib/home/pending-items"
+import { adminPendingItems } from "@/lib/home/pending-items"
 import type { QuickAction } from "@/lib/home/quick-actions"
 import { adminTodayStats } from "@/lib/home/today-stats"
 import { FleetStrip } from "./fleet-strip"
@@ -76,7 +76,6 @@ export function AdminHome({ greeting, actions }: { greeting: GreetingProps; acti
       main={
         <NeedsYouList
           items={pending}
-          seeAllHref={PENDING_SEE_ALL.admin}
           isLoading={isLoading}
           error={monitor.error}
           incomplete={incomplete}

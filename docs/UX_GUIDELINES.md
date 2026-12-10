@@ -88,7 +88,7 @@ Rotas de menu vêm de `getAllowedNavRoutes` (RBAC). Ordem: Início, Monitorament
 |---|---|---|---|---|
 | Saudação + data + papel + frase do dia (`aria-live`) | sim | sim | sim | sim |
 | Hoje (4 números clicáveis) | Em viagem, Parados, Atenção (abrem `/dashboard?estado=`), Entregas hoje | Em andamento, Entregas hoje, Atrasados, Sem motorista | A receber 7 dias, A pagar 7 dias, Vencidos, Saldo do mês | não ("Sua viagem") |
-| Precisa de você (até 5 + "Ver todas (N)") | não iniciada, CNH vencida, manutenção ≤ 7 d, sem motorista, CNH vencendo, manutenção ≤ 30 d | sem motorista, atrasado, não iniciada, manutenção | vencidos, a vencer em 7 dias | ação da própria viagem no card |
+| Precisa de você (até 5 + "Ver todas (N)", que expande a lista na própria Home) | não iniciada, CNH vencida, manutenção ≤ 7 d, sem motorista, CNH vencendo, manutenção ≤ 30 d | sem motorista, atrasado, não iniciada, manutenção | vencidos, a vencer em 7 dias | ação da própria viagem no card |
 | Ações rápidas (máx. 4) | Novo frete, Abastecimento, Manutenção, Novo caminhão | Novo frete, Abastecimento, Manutenção | Novo lançamento, Fluxo de caixa | Abastecimento, Meus fretes |
 | Frota agora (até 8 caminhões) | sim | não (D4) | não | não |
 

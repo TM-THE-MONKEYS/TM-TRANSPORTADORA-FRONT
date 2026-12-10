@@ -57,6 +57,14 @@ describe("rankPending / limitPending", () => {
     expect(limitPending([item("a", "late")]).hidden).toBe(0)
     expect(limitPending([]).visible).toEqual([])
   })
+
+  it("expandido mostra todas e não esconde nenhuma", () => {
+    const many = Array.from({ length: 8 }, (_, i) => item(String(i), "late"))
+    const out = limitPending(many, 5, true)
+    expect(out.visible).toHaveLength(8)
+    expect(out.total).toBe(8)
+    expect(out.hidden).toBe(0)
+  })
 })
 
 describe("adminPendingItems", () => {
