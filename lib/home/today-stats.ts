@@ -140,10 +140,10 @@ export function financeTodayStats(t: FinanceTotals, money: (v: number) => string
   ]
 }
 
-/** Dinheiro curto para os números grandes: "R$ 18.500", "R$ 284 mil", "-R$ 1,2 mi". */
+/** Dinheiro curto para caber no tile do celular: "R$ 6.400", "R$ 18,5 mil", "R$ 1,2 mi". */
 export function formatMoneyShort(value: number): string {
   const abs = Math.abs(value)
-  if (abs >= 100_000) {
+  if (abs >= 10_000) {
     return new Intl.NumberFormat("pt-BR", {
       style: "currency",
       currency: "BRL",

@@ -84,7 +84,8 @@ describe("bloco Hoje", () => {
 
   it("dinheiro curto", () => {
     const n = (s: string) => s.replace(/\s/g, " ")
-    expect(n(formatMoneyShort(18500))).toBe("R$ 18.500")
+    expect(n(formatMoneyShort(6400))).toBe("R$ 6.400")
+    expect(n(formatMoneyShort(18500))).toBe("R$ 18,5 mil")
     expect(n(formatMoneyShort(284500))).toBe("R$ 284,5 mil")
     expect(n(formatMoneyShort(0))).toBe("R$ 0")
   })
