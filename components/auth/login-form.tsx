@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -39,6 +40,7 @@ type FormData = z.infer<typeof schema>
 export function LoginForm({ variant = "card" }: LoginFormProps) {
   const { login } = useAuth()
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const {
     register,
     handleSubmit,
@@ -67,27 +69,47 @@ export function LoginForm({ variant = "card" }: LoginFormProps) {
             id="login-identifier"
             type="text"
             autoComplete="username"
-            className="bg-card"
+            placeholder="voce@empresa.com.br ou CPF"
+            className="h-11 bg-card"
+            aria-invalid={errors.identifier ? true : undefined}
+            aria-describedby={errors.identifier ? "login-identifier-error" : undefined}
             {...register("identifier")}
           />
           {errors.identifier && (
-            <p className="text-sm text-destructive">{errors.identifier.message}</p>
+            <p id="login-identifier-error" role="alert" className="text-sm text-destructive">
+              {errors.identifier.message}
+            </p>
           )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="login-password">Senha</Label>
-          <AutofillGuardInput
-            id="login-password"
-            type="password"
-            autoComplete="new-password"
-            className="bg-card"
-            {...register("password")}
-          />
+          <div className="relative">
+            <AutofillGuardInput
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              className="h-11 bg-card pr-11"
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? "login-password-error" : undefined}
+              {...register("password")}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
           {errors.password && (
-            <p className="text-sm text-destructive">{errors.password.message}</p>
+            <p id="login-password-error" role="alert" className="text-sm text-destructive">
+              {errors.password.message}
+            </p>
           )}
         </div>
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="h-11 w-full text-base" disabled={loading}>
           {loading ? "Entrando..." : "Entrar"}
         </Button>
       </form>
@@ -108,8 +130,8 @@ export function LoginForm({ variant = "card" }: LoginFormProps) {
       <CardHeader className="text-center sm:text-left">
         <CardTitle>Entrar</CardTitle>
         <CardDescription>
-          Acesse o painel {siteConfig.name}. Administradores: e-mail e senha. Motoristas: CPF e
-          senha provisória repassada pelo administrador.
+          Acesse o {siteConfig.name}. Escritório: e-mail e senha. Motorista: CPF e a senha
+          recebida do administrador.
         </CardDescription>
       </CardHeader>
       <CardContent>{formContent}</CardContent>

@@ -1,11 +1,19 @@
 import { permissionsForRole } from "@/lib/rbac/permissions"
 import { isEmailLoginIdentifier } from "@/lib/auth/login-identifier"
 import { stripCpf } from "@/lib/format/cpf"
+import { DEMO_TENANT } from "@/lib/mocks/seed"
 import { generateId, mockStore } from "@/lib/mocks/store"
+import { siteConfig } from "@/lib/site-config"
 import type { AuthTokens, AuthUser } from "@/types"
 
 function delay(ms: number) {
   return new Promise((r) => setTimeout(r, ms))
+}
+
+/** Conta fictícia do modo demonstração, no formato do /me da API. */
+const DEMO_ACCOUNT = {
+  tenant: { id: DEMO_TENANT.id, nome: DEMO_TENANT.name, slug: DEMO_TENANT.slug },
+  product_name: siteConfig.name,
 }
 
 /** Auth mocks only — safe for App Router (no SWR / client services). */
@@ -40,6 +48,7 @@ export async function mockLogin(identifier: string, password: string): Promise<{
     },
     user: {
       ...user,
+      ...DEMO_ACCOUNT,
       must_change_password: record.must_change_password ?? false,
     },
   }
@@ -54,6 +63,7 @@ export async function mockMe(accessToken: string): Promise<AuthUser> {
   rest.permissions = permissionsForRole(rest.role)
   return {
     ...rest,
+    ...DEMO_ACCOUNT,
     must_change_password: user.must_change_password ?? false,
   }
 }
