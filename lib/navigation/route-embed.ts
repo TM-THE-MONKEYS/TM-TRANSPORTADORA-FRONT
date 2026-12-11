@@ -3,8 +3,9 @@
  * Grátis e sem limite de cota segundo o Google; a chave é pública
  * (`NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY`) e deve ser restrita por domínio.
  *
- * Só vão na URL os lugares (logradouro/bairro quando houver, cidade, UF):
- * nada de cliente, motorista, placa, código ou id do frete.
+ * Só vão na URL os lugares: nada de cliente, motorista, placa, código ou id.
+ * LGPD: por padrão só "Cidade, UF, Brasil" (`precision: "city"`); logradouro e
+ * bairro só com `precision: "address"` (detalhe do frete).
  */
 import type { FreightOrder } from "@/types"
 
@@ -21,6 +22,9 @@ export type RoutePlace = {
   neighborhood?: string | null
 }
 
+/** "city" = só Cidade, UF (padrão: cards e Home); "address" = com logradouro (detalhe). */
+export type RoutePrecision = "city" | "address"
+
 export type FreightRoutePlaces = {
   origin: RoutePlace
   destination: RoutePlace
@@ -33,13 +37,17 @@ export function getRouteEmbedKey(): string {
 }
 
 /**
- * "Rua X, Bairro, Cidade, UF, Brasil" quando houver logradouro;
- * senão "Cidade, UF, Brasil". `null` se faltar cidade ou UF.
+ * "Cidade, UF, Brasil" (padrão). Com `precision: "address"` e logradouro:
+ * "Rua X, Bairro, Cidade, UF, Brasil". `null` se faltar cidade ou UF.
  */
-export function formatRoutePlaceQuery(place: RoutePlace | null | undefined): string | null {
+export function formatRoutePlaceQuery(
+  place: RoutePlace | null | undefined,
+  precision: RoutePrecision = "city",
+): string | null {
   const city = place?.city?.trim()
   const state = place?.state?.trim()
   if (!city || !state) return null
+  if (precision === "city") return `${city}, ${state}, Brasil`
   const street = place?.street?.trim()
   const neighborhood = place?.neighborhood?.trim()
   return [street, street ? neighborhood : undefined, city, state, "Brasil"].filter(Boolean).join(", ")
@@ -77,11 +85,14 @@ export function buildRouteEmbedUrl(input: {
   origin: RoutePlace | null | undefined
   destination: RoutePlace | null | undefined
   waypoints?: RoutePlace[]
+  /** Padrão "city" (LGPD). */
+  precision?: RoutePrecision
 }): string | null {
   const key = input.apiKey?.trim()
   if (!key) return null
-  const origin = formatRoutePlaceQuery(input.origin)
-  const destination = formatRoutePlaceQuery(input.destination)
+  const precision = input.precision ?? "city"
+  const origin = formatRoutePlaceQuery(input.origin, precision)
+  const destination = formatRoutePlaceQuery(input.destination, precision)
   if (!origin || !destination) return null
 
   const params = [
@@ -90,7 +101,7 @@ export function buildRouteEmbedUrl(input: {
     `destination=${encodeURIComponent(destination)}`,
   ]
   const waypoints = (input.waypoints ?? [])
-    .map(formatRoutePlaceQuery)
+    .map((w) => formatRoutePlaceQuery(w, precision))
     .filter((w): w is string => w != null)
     .slice(0, ROUTE_EMBED_MAX_WAYPOINTS)
   if (waypoints.length > 0) {

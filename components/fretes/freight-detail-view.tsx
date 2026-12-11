@@ -367,7 +367,12 @@ export function FreightDetailView({ id }: { id: string }) {
         )}
       </div>
 
-      <RouteMapPreview {...freightRoutePlaces(freight)} height={260} className="mb-6" />
+      <RouteMapPreview
+        {...freightRoutePlaces(freight)}
+        precision="address"
+        height={260}
+        className="mb-6"
+      />
 
       {(tripPending || tripStarted) && (
         <Card variant="glass" size="sm" className="mb-6">

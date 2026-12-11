@@ -11,6 +11,7 @@ import {
   routeMapPlaceholderLabel,
   routeMapTitle,
   type RoutePlace,
+  type RoutePrecision,
 } from "@/lib/navigation/route-embed"
 import { cn } from "@/lib/utils"
 
@@ -18,6 +19,8 @@ type RouteMapPreviewProps = {
   origin: RoutePlace | null | undefined
   destination: RoutePlace | null | undefined
   waypoints?: RoutePlace[]
+  /** LGPD: "city" (padrão) só manda Cidade, UF; "address" inclui logradouro (só no detalhe do frete). */
+  precision?: RoutePrecision
   /** Altura em px (card ~140, detalhe ~260). */
   height?: number
   /** Clique no mapa abre este link (ex.: o frete). Sem `href`, o mapa só bloqueia interação. */
@@ -43,6 +46,7 @@ export function RouteMapPreview({
   origin,
   destination,
   waypoints,
+  precision = "city",
   height = 140,
   href,
   linkLabel = "Abrir frete",
@@ -50,7 +54,7 @@ export function RouteMapPreview({
 }: RouteMapPreviewProps) {
   const { ref, inView } = useInViewOnce<HTMLDivElement>()
   const [loaded, setLoaded] = useState(false)
-  const src = buildRouteEmbedUrl({ apiKey: getRouteEmbedKey(), origin, destination, waypoints })
+  const src = buildRouteEmbedUrl({ apiKey: getRouteEmbedKey(), origin, destination, waypoints, precision })
   const title = routeMapTitle(origin, destination)
 
   return (

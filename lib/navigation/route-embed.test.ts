@@ -19,14 +19,20 @@ describe("formatRoutePlaceQuery", () => {
     expect(formatRoutePlaceQuery({ city: " Curitiba ", state: " PR " })).toBe("Curitiba, PR, Brasil")
   })
 
-  it("usa logradouro e bairro quando houver", () => {
+  it("padrão (city) ignora logradouro e bairro (LGPD)", () => {
     expect(
       formatRoutePlaceQuery({ ...CWB, street: "Rua XV de Novembro, 100", neighborhood: "Centro" }),
+    ).toBe("Curitiba, PR, Brasil")
+  })
+
+  it("precision address usa logradouro e bairro quando houver", () => {
+    expect(
+      formatRoutePlaceQuery({ ...CWB, street: "Rua XV de Novembro, 100", neighborhood: "Centro" }, "address"),
     ).toBe("Rua XV de Novembro, 100, Centro, Curitiba, PR, Brasil")
   })
 
-  it("bairro sozinho (sem logradouro) não entra", () => {
-    expect(formatRoutePlaceQuery({ ...CWB, neighborhood: "Centro" })).toBe("Curitiba, PR, Brasil")
+  it("address: bairro sozinho (sem logradouro) não entra", () => {
+    expect(formatRoutePlaceQuery({ ...CWB, neighborhood: "Centro" }, "address")).toBe("Curitiba, PR, Brasil")
   })
 
   it("null sem cidade ou UF", () => {
@@ -87,6 +93,35 @@ describe("buildRouteEmbedUrl", () => {
     const waypoints = new URL(url).searchParams.get("waypoints")!.split("|")
     expect(waypoints).toHaveLength(ROUTE_EMBED_MAX_WAYPOINTS)
     expect(waypoints[0]).toBe("Cidade 0, SC, Brasil")
+  })
+
+  it("LGPD: sem precision (cards e Home) a URL não leva logradouro nem bairro", () => {
+    const withAddress = {
+      origin: { ...CWB, street: "Rua das Flores, 123", neighborhood: "Batel" },
+      destination: { ...POA, street: "Av. Ipiranga, 50", neighborhood: "Azenha" },
+      waypoints: [{ city: "Joinville", state: "SC", street: "Rua Parada, 9" }],
+    }
+    const url = buildRouteEmbedUrl({ apiKey: "abc", ...withAddress })!
+    const params = new URL(url).searchParams
+    expect(params.get("origin")).toBe("Curitiba, PR, Brasil")
+    expect(params.get("destination")).toBe("Porto Alegre, RS, Brasil")
+    expect(params.get("waypoints")).toBe("Joinville, SC, Brasil")
+    expect(decodeURIComponent(url)).not.toMatch(/Rua|Av\.|Batel|Azenha/)
+    expect(buildRouteEmbedUrl({ apiKey: "abc", ...withAddress, precision: "city" })).toBe(url)
+  })
+
+  it("precision address (detalhe do frete) inclui logradouro na origem, destino e paradas", () => {
+    const url = buildRouteEmbedUrl({
+      apiKey: "abc",
+      origin: { ...CWB, street: "Rua das Flores, 123", neighborhood: "Batel" },
+      destination: POA,
+      waypoints: [{ city: "Joinville", state: "SC", street: "Rua Parada, 9" }],
+      precision: "address",
+    })!
+    const params = new URL(url).searchParams
+    expect(params.get("origin")).toBe("Rua das Flores, 123, Batel, Curitiba, PR, Brasil")
+    expect(params.get("destination")).toBe("Porto Alegre, RS, Brasil")
+    expect(params.get("waypoints")).toBe("Rua Parada, 9, Joinville, SC, Brasil")
   })
 
   it("sem paradas, não envia waypoints", () => {
