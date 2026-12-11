@@ -6,7 +6,6 @@ import {
   HOME_NAV_ROUTE,
   MONITOR_ROUTE,
   permissionsForRole,
-  usesLegacyHome,
 } from "./permissions"
 import type { UserRole } from "@/types"
 
@@ -18,9 +17,9 @@ function navHrefs(role: UserRole | "administrador") {
 }
 
 describe("Monitoramento só para admin", () => {
-  it("admin vê o item Monitoramento e entra no /dashboard", () => {
+  it("admin vê o item Monitoramento (2º, logo após o Início) e entra no /dashboard", () => {
     const routes = getAllowedNavRoutes("admin", permissionsForRole("admin"))
-    expect(routes[0]).toMatchObject({ href: MONITOR_ROUTE, label: "Monitoramento" })
+    expect(routes[1]).toMatchObject({ href: MONITOR_ROUTE, label: "Monitoramento" })
     expect(canAccessRoute(MONITOR_ROUTE, "admin")).toBe(true)
   })
 
@@ -44,21 +43,22 @@ describe("Monitoramento só para admin", () => {
   })
 })
 
-describe("Home (D8)", () => {
-  it.each(["admin", "operacional", "operador", "financeiro"] as UserRole[])(
-    "%s não tem Home no menu",
-    (role) => {
-      expect(navHrefs(role)).not.toContain(HOME_NAV_ROUTE.href)
-    },
-  )
+const ALL_ROLES: UserRole[] = ["admin", ...NON_ADMIN]
 
-  it.each(["motorista", "cliente"] as UserRole[])("%s mantém a Home no menu, como antes", (role) => {
-    expect(navHrefs(role)[0]).toBe(HOME_NAV_ROUTE.href)
-    expect(usesLegacyHome(role, permissionsForRole(role))).toBe(true)
+describe("Início (Home) para todos", () => {
+  it.each([...ALL_ROLES, "administrador" as UserRole])("%s tem o Início como 1º item do menu", (role) => {
+    const routes = getAllowedNavRoutes(role, permissionsForRole(role))
+    expect(routes[0]).toEqual(HOME_NAV_ROUTE)
+    expect(routes.filter((r) => r.href === HOME_NAV_ROUTE.href)).toHaveLength(1)
+  })
+
+  it("rótulo do item é Início e o link antigo /dashboard/home continua", () => {
+    expect(HOME_NAV_ROUTE).toMatchObject({ href: "/dashboard/home", label: "Início" })
   })
 
   it("menu do admin na ordem do brief", () => {
     expect(getAllowedNavRoutes("admin").map((r) => r.label)).toEqual([
+      "Início",
       "Monitoramento",
       "Fretes",
       "Frota",
@@ -69,34 +69,35 @@ describe("Home (D8)", () => {
     ])
   })
 
-  it("/dashboard/home segue acessível (só redireciona)", () => {
-    for (const role of NON_ADMIN) expect(canAccessRoute(HOME_NAV_ROUTE.href, role)).toBe(true)
+  it.each([
+    ["operacional", ["Início", "Fretes", "Frota", "Motoristas", "Manutenção", "Abastecimento"]],
+    ["operador", ["Início", "Fretes", "Frota", "Motoristas", "Manutenção", "Abastecimento"]],
+    ["financeiro", ["Início", "Fretes", "Abastecimento", "Financeiro"]],
+    ["motorista", ["Início", "Fretes", "Abastecimento"]],
+    ["cliente", ["Início", "Fretes", "Abastecimento"]],
+  ] as [UserRole, string[]][])("menu de %s", (role, labels) => {
+    expect(getAllowedNavRoutes(role, permissionsForRole(role)).map((r) => r.label)).toEqual(labels)
+  })
+
+  it("Início abre para todos os papéis, inclusive sem permissão nenhuma", () => {
+    for (const role of ALL_ROLES) expect(canAccessRoute(HOME_NAV_ROUTE.href, role, [])).toBe(true)
   })
 })
 
-describe("rota padrão por papel", () => {
-  it.each([
-    ["admin", MONITOR_ROUTE],
-    ["operacional", "/dashboard/fretes"],
-    ["operador", "/dashboard/fretes"],
-    ["financeiro", "/dashboard/financeiro"],
-    ["motorista", HOME_NAV_ROUTE.href],
-    ["cliente", HOME_NAV_ROUTE.href],
-  ] as [UserRole, string][])("%s → %s", (role, expected) => {
-    expect(getDefaultHomeRoute(role, permissionsForRole(role))).toBe(expected)
+describe("rota padrão = Início para todos", () => {
+  it.each(ALL_ROLES)("%s → /dashboard/home", (role) => {
+    expect(getDefaultHomeRoute()).toBe(HOME_NAV_ROUTE.href)
+    // O guard redireciona para cá: precisa abrir, senão entra em laço.
+    expect(canAccessRoute(getDefaultHomeRoute(), role, permissionsForRole(role))).toBe(true)
   })
 
-  it.each(NON_ADMIN)("rota padrão de %s é acessível (guard não entra em laço)", (role) => {
-    const perms = permissionsForRole(role)
-    const home = getDefaultHomeRoute(role, perms)
-    expect(home).not.toBe(MONITOR_ROUTE)
-    expect(canAccessRoute(home, role, perms)).toBe(true)
+  it("rota padrão não é o Monitoramento", () => {
+    expect(getDefaultHomeRoute()).not.toBe(MONITOR_ROUTE)
   })
 
-  it.each(["", "gerente", "ADMIN_FAKE"])("papel desconhecido '%s' cai na Home, que sempre abre", (role) => {
+  it.each(["", "gerente", "ADMIN_FAKE"])("papel desconhecido '%s' cai no Início, que sempre abre", (role) => {
     const r = role as UserRole
-    const home = getDefaultHomeRoute(r, permissionsForRole(r))
-    expect(home).toBe(HOME_NAV_ROUTE.href)
+    const home = getDefaultHomeRoute()
     expect(canAccessRoute(home, r, [])).toBe(true)
     expect(canAccessRoute(MONITOR_ROUTE, r, [])).toBe(false)
     expect(getAllowedNavRoutes(r, [])).toEqual([HOME_NAV_ROUTE])

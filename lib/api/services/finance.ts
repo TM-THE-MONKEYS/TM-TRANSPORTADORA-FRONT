@@ -114,6 +114,57 @@ export async function listFinanceEntries(
   return res
 }
 
+/** Status que ainda pedem ação (o back não tem filtro com mais de um status). */
+export const OPEN_FINANCE_STATUSES: FinanceEntryStatus[] = ["pendente", "vencido"]
+
+/**
+ * Lançamentos em aberto (pendente e vencido) com vencimento entre `from` e
+ * `to` (`YYYY-MM-DD`, inclusive): uma chamada por status, uma página (máx.
+ * 100 do back) cada. `total` soma os totais do back: maior que `items.length`
+ * = lista cortada. Usado pelo Início do financeiro.
+ */
+export async function listFinanceEntriesByDueDate(
+  from: string,
+  to: string,
+  pageSize = 100,
+): Promise<Paginated<FinanceEntry>> {
+  const pages = await Promise.all(
+    OPEN_FINANCE_STATUSES.map((status) => listDueByStatus(from, to, status, pageSize)),
+  )
+  const items = pages.flatMap((p) => p.items)
+  const total = pages.reduce((s, p) => s + (p.total ?? p.items.length), 0)
+  return { items, total, page: 1, page_size: pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) }
+}
+
+async function listDueByStatus(
+  from: string,
+  to: string,
+  status: FinanceEntryStatus,
+  pageSize: number,
+): Promise<Paginated<FinanceEntry>> {
+  if (shouldUseMocks()) {
+    const items = mockFinanceEntries.filter((e) => {
+      const due = e.data_vencimento?.slice(0, 10)
+      return e.status === status && due != null && due >= from && due <= to
+    })
+    return {
+      items: items.slice(0, pageSize),
+      total: items.length,
+      page: 1,
+      page_size: pageSize,
+      pages: Math.max(1, Math.ceil(items.length / pageSize)),
+    }
+  }
+  const qs = new URLSearchParams({
+    page: "1",
+    size: String(pageSize),
+    status,
+    vencimento_from: from,
+    vencimento_to: to,
+  })
+  return apiRequest<Paginated<FinanceEntry>>(`/finance?${qs}`, { auth: true })
+}
+
 const MAX_ENTRY_PAGES = 50
 
 /** Todos os lançamentos da competência: busca, chips, gráfico e CSV olham o mês inteiro. */
@@ -239,6 +290,7 @@ async function syncMockFinanceFromFreights(): Promise<{ receitas: number; despes
 
 export function invalidateFinanceCaches(): void {
   void mutate((key) => Array.isArray(key) && key[0] === "cash-flow")
+  void mutate((key) => Array.isArray(key) && (key[0] === "home-cash-flow" || key[0] === "home-finance-due"))
   void mutate((key) => Array.isArray(key) && key[0] === "finance-entries")
   void mutate((key) => Array.isArray(key) && key[0] === "driver-commission-entries")
   void mutate((key) => Array.isArray(key) && key[0] === "fixed-launch-status")

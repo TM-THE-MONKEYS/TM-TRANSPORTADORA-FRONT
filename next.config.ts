@@ -1,4 +1,9 @@
 import type { NextConfig } from "next"
+import { mockFlagErrorForProduction } from "./lib/api/mock-guard"
+
+// Falha cedo: build ou `next start` de produção com mocks ligados.
+const mockFlagError = mockFlagErrorForProduction(process.env)
+if (mockFlagError) throw new Error(mockFlagError)
 
 const publicApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "")
 
@@ -44,6 +49,8 @@ const securityHeaders = [
       "img-src 'self' data: blob: https:",
       "font-src 'self' https://fonts.gstatic.com",
       `connect-src ${connectSrc}`,
+      // Mini mapa da rota: só o caminho do Google Maps Embed. Sem isto cai em default-src 'self'.
+      "frame-src https://www.google.com/maps/embed/",
       "frame-ancestors 'none'",
     ].join("; "),
   },

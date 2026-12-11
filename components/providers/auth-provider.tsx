@@ -8,9 +8,11 @@ import {
   useMemo,
   useState,
 } from "react"
+import { useSWRConfig } from "swr"
 import { getMe, login as apiLogin, logout as apiLogout, type LoginInput } from "@/lib/api/services/auth"
 import { ApiError } from "@/lib/api/errors"
 import { clearStoredSession, setStoredSession } from "@/lib/api/storage"
+import { clearSwrCache } from "@/lib/swr/clear-cache"
 import type { AuthUser } from "@/types"
 
 type AuthContextValue = {
@@ -31,6 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isReady, setIsReady] = useState(false)
   const [isUnavailable, setIsUnavailable] = useState(false)
+  const { mutate } = useSWRConfig()
 
   const hydrate = useCallback(async () => {
     try {
@@ -42,11 +45,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const ended = err instanceof ApiError && (err.status === 401 || err.status === 403)
       setIsUnavailable(!ended)
       setUser(null)
-      if (ended) clearStoredSession()
+      if (ended) {
+        clearStoredSession()
+        void clearSwrCache(mutate)
+      }
     } finally {
       setIsReady(true)
     }
-  }, [])
+  }, [mutate])
 
   useEffect(() => {
     void hydrate()
@@ -54,11 +60,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (input: LoginInput) => {
     const { user: u } = await apiLogin(input)
+    // Limpa de novo ao entrar: uma requisição da conta anterior pode ter
+    // terminado depois do logout e repovoado o cache.
+    await clearSwrCache(mutate)
     setStoredSession("", null, u.tenant_id, u.branch_id)
     setIsUnavailable(false)
     setUser(u)
     return u
-  }, [])
+  }, [mutate])
 
   const refreshUser = useCallback(async () => {
     const me = await getMe()
@@ -72,9 +81,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
     clearStoredSession()
+    await clearSwrCache(mutate)
     setIsUnavailable(false)
     setUser(null)
-  }, [])
+  }, [mutate])
 
   const value = useMemo(
     () => ({

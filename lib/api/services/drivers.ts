@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api/client"
 import { shouldUseMocks } from "@/lib/api/config"
+import { ApiError } from "@/lib/api/errors"
 import {
   toDriverCreatePayload,
   toDriverUpdatePayload,
@@ -29,6 +30,37 @@ export async function listDrivers(
     qs.set("competencia_ano", String(filters.competencia.ano))
   }
   return apiRequest(`/drivers?${qs}`, { auth: true })
+}
+
+/** Motorista para filtros, nomes e pagamento: sem CPF/CNH. */
+export type DriverCatalogItem = Pick<Driver, "id" | "name" | "commission_pct">
+
+type DriverCatalogRow = { id: string; name: string; commission_pct?: number | null }
+
+const CATALOG_FALLBACK_PAGE_SIZE = 100
+
+/**
+ * GET /drivers/catalog (admin, operador, financeiro): id, nome e comissão do
+ * tenant. O financeiro não lê mais GET /drivers (403).
+ *
+ * Back sem o catálogo ainda: a rota cai em GET /drivers/{id} e responde 422
+ * ("catalog" não é UUID) ou 404. Nesses casos usa a lista antiga, para não
+ * quebrar enquanto o deploy do back não sai.
+ */
+export async function listDriverCatalog(): Promise<DriverCatalogItem[]> {
+  if (shouldUseMocks()) return mock.mockDriverCatalog()
+  try {
+    const rows = await apiRequest<DriverCatalogRow[]>("/drivers/catalog", { auth: true })
+    return rows.map(toCatalogItem)
+  } catch (err) {
+    if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 422)) throw err
+    const page = await listDrivers(1, CATALOG_FALLBACK_PAGE_SIZE)
+    return page.items.map(toCatalogItem)
+  }
+}
+
+function toCatalogItem(d: DriverCatalogRow): DriverCatalogItem {
+  return { id: d.id, name: d.name, commission_pct: d.commission_pct ?? undefined }
 }
 
 export async function getDriver(id: string): Promise<Driver> {

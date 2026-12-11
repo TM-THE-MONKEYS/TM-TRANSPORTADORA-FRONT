@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api/client"
 import { shouldUseMocks } from "@/lib/api/config"
+import { daysUntil } from "@/lib/home/day"
 import {
   mapFreightCostFromApi,
   mapFreightFromApi,
@@ -98,8 +99,7 @@ export async function getFreightsSummary(
       quantidade_fretes: items.length,
       com_atraso: items.filter(
         (f) =>
-          f.deadline_at &&
-          new Date(f.deadline_at) < now &&
+          (daysUntil(f.deadline_at, now) ?? 0) < 0 &&
           f.status !== "entregue" &&
           f.status !== "cancelado",
       ).length,

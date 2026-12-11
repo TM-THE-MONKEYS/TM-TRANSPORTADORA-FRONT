@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import useSWR, { mutate as globalMutate } from "swr"
 import { toast } from "sonner"
 import { Plus, RefreshCcw, Wallet } from "lucide-react"
@@ -17,6 +17,7 @@ import {
   DeleteFixedDialog,
   DeleteEntryDialog,
 } from "@/components/financeiro/finance-confirm-dialogs"
+import { useNewFormParam } from "@/hooks/use-new-form-param"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useCompetencia } from "@/hooks/use-competencia"
 import {
@@ -43,9 +44,14 @@ export function FinanceView() {
   const [fixedManagerOpen, setFixedManagerOpen] = useState(false)
   const [paymentSheetOpen, setPaymentSheetOpen] = useState(false)
   const [activeDriverId, setActiveDriverId] = useState<string | undefined>()
-  const [entryDialog, setEntryDialog] = useState<{ open: boolean; entry?: FinanceEntry }>({
-    open: false,
-  })
+  // `?novo=1` (ação rápida do Início) já abre o diálogo de novo lançamento.
+  const { isNew, clear: clearNewParam } = useNewFormParam()
+  const [entryDialog, setEntryDialog] = useState<{ open: boolean; entry?: FinanceEntry }>(() => ({
+    open: isNew && canAdmin,
+  }))
+  useEffect(() => {
+    if (isNew) clearNewParam()
+  }, [isNew, clearNewParam])
   const [fixedDialog, setFixedDialog] = useState<{ open: boolean; item?: FixedExpense }>({
     open: false,
   })

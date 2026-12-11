@@ -22,6 +22,8 @@ export function revalidateFleetAndFreightCaches(): void {
       return true
     }
     if (Array.isArray(key) && key[0] === "finance-entries") return true
+    // Início (`hooks/use-home-*`): ["home-driver-freights", id], ["home-finance-due", ...]
+    if (Array.isArray(key) && typeof key[0] === "string" && key[0].startsWith("home-")) return true
     if (Array.isArray(key)) {
       const head = key[0]
       if (

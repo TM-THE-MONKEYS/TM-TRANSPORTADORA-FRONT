@@ -8,7 +8,7 @@ type AppCanvasProps = {
 /**
  * Fundo neutro + tokens `--glass-*` para painéis `glass` / `glass-subtle`.
  * Bleed compensando o padding do `<main>` do `DashboardShell`.
- * Home (foto) NÃO usa isto — usa `glass-hero`.
+ * O Início (`/dashboard/home`) também usa.
  */
 export function AppCanvas({ children, className }: AppCanvasProps) {
   return (

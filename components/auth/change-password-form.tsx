@@ -112,7 +112,7 @@ export function ChangePasswordForm() {
             </Button>
             {!isProvisional && user && (
               <Button type="button" variant="outline" asChild>
-                <Link href={getDefaultHomeRoute(user.role, user.permissions)}>Cancelar</Link>
+                <Link href={getDefaultHomeRoute()}>Cancelar</Link>
               </Button>
             )}
           </div>

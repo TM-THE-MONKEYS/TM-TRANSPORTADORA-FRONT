@@ -14,7 +14,6 @@ import { EntityFilterSelect } from "@/components/shared/entity-filter-select"
 import { useTenant } from "@/components/providers/tenant-provider"
 import { FleetMonitorCounters } from "@/components/dashboard/fleet-monitor-counters"
 import { FleetMonitorGrid, FleetMonitorGridSkeleton } from "@/components/dashboard/fleet-monitor-grid"
-import { FleetMapSlot } from "@/components/dashboard/fleet-map-slot"
 import { MonitorUpdatedAt } from "@/components/dashboard/monitor-updated-at"
 import { useFleetMonitor } from "@/hooks/use-fleet-monitor"
 import { usePermission } from "@/hooks/use-permission"
@@ -139,10 +138,18 @@ export function DashboardView() {
             Detalhes das viagens indisponíveis no momento; os caminhões aparecem com o status do sistema.
           </p>
         ) : null}
-        {monitor.totalTrucks > monitor.items.length || monitor.freightsTruncated ? (
+        {monitor.totalTrucks > monitor.items.length || monitor.freightsTruncated || monitor.driversTruncated ? (
           <p role="status" className="text-xs text-muted-foreground">
             Mostrando {monitor.items.length} de {monitor.totalTrucks} caminhões
-            {monitor.freightsTruncated ? " (lista de fretes ativos incompleta)" : ""}.
+            {monitor.freightsTruncated || monitor.driversTruncated
+              ? ` (lista incompleta: ${[
+                  monitor.freightsTruncated ? "fretes ativos" : null,
+                  monitor.driversTruncated ? "motoristas" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" e ")})`
+              : ""}
+            .
           </p>
         ) : null}
 
@@ -166,8 +173,6 @@ export function DashboardView() {
             onCreateTruck={canFleetWrite ? () => router.push("/dashboard/frota/novo") : undefined}
           />
         )}
-
-        <FleetMapSlot items={visible} />
 
         {canFinance ? (
           <div className="flex justify-end">
