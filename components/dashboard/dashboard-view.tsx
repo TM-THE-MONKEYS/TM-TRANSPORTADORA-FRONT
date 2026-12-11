@@ -14,7 +14,6 @@ import { EntityFilterSelect } from "@/components/shared/entity-filter-select"
 import { useTenant } from "@/components/providers/tenant-provider"
 import { FleetMonitorCounters } from "@/components/dashboard/fleet-monitor-counters"
 import { FleetMonitorGrid, FleetMonitorGridSkeleton } from "@/components/dashboard/fleet-monitor-grid"
-import { FleetMapSlot } from "@/components/dashboard/fleet-map-slot"
 import { MonitorUpdatedAt } from "@/components/dashboard/monitor-updated-at"
 import { useFleetMonitor } from "@/hooks/use-fleet-monitor"
 import { usePermission } from "@/hooks/use-permission"
@@ -174,8 +173,6 @@ export function DashboardView() {
             onCreateTruck={canFleetWrite ? () => router.push("/dashboard/frota/novo") : undefined}
           />
         )}
-
-        <FleetMapSlot items={visible} />
 
         {canFinance ? (
           <div className="flex justify-end">
