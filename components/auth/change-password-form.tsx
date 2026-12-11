@@ -30,7 +30,7 @@ const schema = z
 type FormData = z.infer<typeof schema>
 
 export function ChangePasswordForm() {
-  const { user, refreshUser } = useAuth()
+  const { user, logout } = useAuth()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const {
@@ -43,11 +43,10 @@ export function ChangePasswordForm() {
     setLoading(true)
     try {
       await changePassword(data.current_password, data.new_password)
-      await refreshUser()
-      toast.success("Senha alterada com sucesso")
-      if (user) {
-        router.push(getDefaultHomeRoute())
-      }
+      // A API encerra todas as sessões ao trocar a senha (inclusive esta).
+      toast.success("Senha alterada. Entre de novo com a nova senha.")
+      await logout()
+      router.replace("/")
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao alterar senha")
     } finally {

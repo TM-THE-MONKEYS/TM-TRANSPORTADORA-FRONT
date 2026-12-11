@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, devl]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Valores de exemplo, não secretos: nenhuma NEXT_PUBLIC_* é obrigatória
+      # (todas têm fallback); estas só deixam o build igual ao de produção.
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+      NEXT_PUBLIC_USE_MOCKS: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sem .nvmrc nem engines no package.json: Node 22 LTS (casa com @types/node ^22).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Dependências
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # A base tem 36 problemas de lint (22 erros, 14 avisos), todos das regras
+      # novas do React Compiler (18 react-hooks/set-state-in-effect,
+      # 3 preserve-manual-memoization, 1 refs). Corrigir muda o fluxo de render
+      # em ~20 componentes, então fica informativo até a limpeza; ao zerar os
+      # erros, remover o continue-on-error.
+      - name: Lint (informativo)
+        continue-on-error: true
+        run: npm run lint
+
+      - name: Testes
+        run: npm test
+
+      - name: Smoke de regras de frete (sem rede)
+        run: npm run test:smoke
+
+      - name: Build
+        run: npm run build
