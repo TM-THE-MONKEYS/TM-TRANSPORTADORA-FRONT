@@ -15,8 +15,8 @@ export function useInViewOnce<T extends Element>(rootMargin = "200px") {
     const el = ref.current
     if (!el) return
     if (typeof IntersectionObserver === "undefined") {
-      setInView(true)
-      return
+      const id = setTimeout(() => setInView(true), 0)
+      return () => clearTimeout(id)
     }
     const observer = new IntersectionObserver(
       (entries) => {
