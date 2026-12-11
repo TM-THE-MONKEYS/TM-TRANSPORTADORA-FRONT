@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { PageHeader } from "@/components/shared/page-header"
+import { RouteMapPreview } from "@/components/shared/route-map-preview"
 import { FreightStatusBadge } from "@/components/fretes/freight-status-badge"
 import { FreightClosedAdminPanel } from "@/components/fretes/freight-closed-admin-panel"
 import { FreightAddCostForm } from "@/components/fretes/freight-add-cost-form"
@@ -63,6 +64,7 @@ import {
   isFreightClosed,
 } from "@/lib/freight/closed-freight"
 import { formatFreightRouteShort, formatFreightRouteStops } from "@/lib/freight/route-label"
+import { freightRoutePlaces } from "@/lib/navigation/route-embed"
 import { isFreightInTransit, isTripStarted, needsTripStart } from "@/lib/freight/active-trip"
 import { useAuth } from "@/components/providers/auth-provider"
 import { Badge } from "@/components/ui/badge"
@@ -364,6 +366,8 @@ export function FreightDetailView({ id }: { id: string }) {
           </span>
         )}
       </div>
+
+      <RouteMapPreview {...freightRoutePlaces(freight)} height={260} className="mb-6" />
 
       {(tripPending || tripStarted) && (
         <Card variant="glass" size="sm" className="mb-6">
