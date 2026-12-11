@@ -14,7 +14,7 @@ export function DashboardRouteGuard({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!isReady || !user) return
     if (!canAccessRoute(pathname, user.role, user.permissions)) {
-      const home = getDefaultHomeRoute(user.role, user.permissions)
+      const home = getDefaultHomeRoute()
       if (pathname !== home) {
         router.replace(home)
       }

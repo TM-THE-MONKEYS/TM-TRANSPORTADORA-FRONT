@@ -1,4 +1,9 @@
 import type { NextConfig } from "next"
+import { mockFlagErrorForProduction } from "./lib/api/mock-guard"
+
+// Falha cedo: build ou `next start` de produção com mocks ligados.
+const mockFlagError = mockFlagErrorForProduction(process.env)
+if (mockFlagError) throw new Error(mockFlagError)
 
 const publicApiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "")
 

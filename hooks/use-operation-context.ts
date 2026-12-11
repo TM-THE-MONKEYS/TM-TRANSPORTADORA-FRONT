@@ -1,17 +1,18 @@
 "use client"
 
 import useSWR from "swr"
-import { listDrivers } from "@/lib/api/services/drivers"
+import { listDriverCatalog, type DriverCatalogItem } from "@/lib/api/services/drivers"
 import { listFreights } from "@/lib/api/services/freight"
 import { listTrucks } from "@/lib/api/services/fleet"
 
 const OP_PAGE_SIZE = 50
+const EMPTY_DRIVERS: DriverCatalogItem[] = []
 const OP_SWR_OPTS = { revalidateOnFocus: false as const }
 
 export type OperationContextOptions = {
   /** Fretes para vínculos / filtro de caminhão por motorista. Default true. */
   freights?: boolean
-  /** Motoristas para dropdowns. Default true. */
+  /** Motoristas (id, nome, comissão) via GET /drivers/catalog. Default true. */
   drivers?: boolean
   /** Caminhões para dropdowns. Default true. */
   trucks?: boolean
@@ -27,9 +28,9 @@ export type OperationContextOptions = {
  * selecionado — não use payloads de frete completos em páginas que só filtram
  * por competência/motorista/caminhão sem essa regra de convergência.
  *
- * Quando o backend expuser `GET /drivers/catalog` e `GET /trucks/catalog`,
- * trocar `listDrivers`/`listTrucks` por essas rotas leves; fretes seguem
- * `listFreights(1, 50)`.
+ * Motoristas vêm de `GET /drivers/catalog` (sem CPF/CNH; o financeiro não lê
+ * `GET /drivers`). Quando existir `GET /trucks/catalog`, trocar `listTrucks`
+ * também; fretes seguem `listFreights(1, 50)`.
  */
 export function useOperationContext(options: OperationContextOptions = {}) {
   const wantFreights = options.freights !== false
@@ -41,9 +42,9 @@ export function useOperationContext(options: OperationContextOptions = {}) {
     () => listFreights(1, OP_PAGE_SIZE),
     OP_SWR_OPTS,
   )
-  const { data: driversPage, isLoading: loadingDrivers } = useSWR(
-    wantDrivers ? "op-drivers" : null,
-    () => listDrivers(1, OP_PAGE_SIZE),
+  const { data: drivers, isLoading: loadingDrivers } = useSWR(
+    wantDrivers ? "op-drivers-catalog" : null,
+    listDriverCatalog,
     OP_SWR_OPTS,
   )
   const { data: trucksPage, isLoading: loadingTrucks } = useSWR(
@@ -54,7 +55,7 @@ export function useOperationContext(options: OperationContextOptions = {}) {
 
   return {
     freights: freightsPage?.items ?? [],
-    drivers: driversPage?.items ?? [],
+    drivers: drivers ?? EMPTY_DRIVERS,
     trucks: trucksPage?.items ?? [],
     isLoading:
       (wantFreights && loadingFreights) ||

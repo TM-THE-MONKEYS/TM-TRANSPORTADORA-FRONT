@@ -139,10 +139,18 @@ export function DashboardView() {
             Detalhes das viagens indisponíveis no momento; os caminhões aparecem com o status do sistema.
           </p>
         ) : null}
-        {monitor.totalTrucks > monitor.items.length || monitor.freightsTruncated ? (
+        {monitor.totalTrucks > monitor.items.length || monitor.freightsTruncated || monitor.driversTruncated ? (
           <p role="status" className="text-xs text-muted-foreground">
             Mostrando {monitor.items.length} de {monitor.totalTrucks} caminhões
-            {monitor.freightsTruncated ? " (lista de fretes ativos incompleta)" : ""}.
+            {monitor.freightsTruncated || monitor.driversTruncated
+              ? ` (lista incompleta: ${[
+                  monitor.freightsTruncated ? "fretes ativos" : null,
+                  monitor.driversTruncated ? "motoristas" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" e ")})`
+              : ""}
+            .
           </p>
         ) : null}
 

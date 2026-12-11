@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import useSWR from "swr"
@@ -25,7 +25,6 @@ import { FuelEditDialog } from "@/components/abastecimento/fuel-edit-dialog"
 import { FilterBar } from "@/components/shared/filter-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { useAuth } from "@/components/providers/auth-provider"
-import { listDrivers } from "@/lib/api/services/drivers"
 import { listFreights } from "@/lib/api/services/freight"
 import { listAllFuelRefills, registerFuelRefill, deleteFuelRefill, type FuelRefill } from "@/lib/api/services/fuel"
 import { resolveDriverDisplayName } from "@/lib/drivers/display-name"
@@ -53,6 +52,7 @@ import { getDriverName, getTruckLabel } from "@/lib/freight/active-trip"
 import { formatBRL } from "@/lib/format/currency"
 import { formatDateBR } from "@/lib/format/dates"
 import { usePermission } from "@/hooks/use-permission"
+import { useFocusNewForm } from "@/hooks/use-new-form-param"
 import { isAdminRole, PERMISSIONS } from "@/lib/rbac/permissions"
 import { FREIGHT_STATUS_LABELS } from "@/lib/freight/status"
 import { SEMANTIC } from "@/lib/ui/status-colors"
@@ -82,19 +82,15 @@ export function FuelView() {
   const [editRefill, setEditRefill] = useState<FuelRefill | null>(null)
   const [deleteRefill, setDeleteRefill] = useState<FuelRefill | null>(null)
 
-  const { trucks } = useOperationContext({ freights: false, drivers: false })
+  // Motorista não lê motoristas (403): o vínculo vem de user.driver_id (auth/me|login).
+  // Os demais usam o catálogo (id, nome), sem CPF/CNH.
+  const { trucks, drivers } = useOperationContext({ freights: false, drivers: !isMotorista })
+  const newFormRef = useRef<HTMLDivElement>(null)
 
   const { competencia, shift, canGoForward } = useCompetencia()
 
-  // Motorista não tem drivers:read — o vínculo vem de user.driver_id (auth/me|login).
-  const { data: driversPage } = useSWR(
-    isMotorista ? null : "fuel-drivers",
-    () => listDrivers(1, 100),
-  )
-
   const canManageFuel = usePermission(PERMISSIONS.freightWrite) || isAdminRole(user?.role)
 
-  const drivers = driversPage?.items ?? []
   const currentDriverId = user ? resolveDriverIdForUser(user, drivers) : null
   const canRegisterFuel = (isMotorista && Boolean(currentDriverId)) || canManageFuel
   /** Escopo motorista: nunca listar fretes/abastecimentos de outros. */
@@ -115,6 +111,8 @@ export function FuelView() {
     () =>
       listAllFuelRefills(1, 100, competencia, scopedDriverId ? { driverId: scopedDriverId } : undefined),
   )
+
+  useFocusNewForm(newFormRef, canRegisterFuel && freightsPage != null)
 
   const eligibleFreights = useMemo(() => {
     if (!freightsPage?.items) return []
@@ -336,7 +334,7 @@ export function FuelView() {
 
       {/* Form card — centered */}
       {canRegisterFuel && (
-        <div className="flex justify-center">
+        <div ref={newFormRef} className="flex scroll-mt-20 justify-center">
           <Card variant="glass" size="sm" className="w-full max-w-2xl">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">

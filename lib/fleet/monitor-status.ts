@@ -12,6 +12,7 @@ import {
   needsTripStart,
 } from "@/lib/freight/active-trip"
 import type { Driver, FreightOrder, Maintenance, Truck } from "@/types"
+import { dayNumber, todayNumber } from "@/lib/home/day"
 
 export type MonitorState =
   | "em_viagem"
@@ -87,17 +88,6 @@ export function getTruckMonitorState(
   if (pending) return { state: "aguardando_inicio", freight: pending, freightMissing: false }
 
   return { state: "parado", freightMissing: false }
-}
-
-/** Dia corrido (inteiro) de uma data `YYYY-MM-DD`, sem fuso. */
-function dayNumber(ymd: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd)
-  if (!m) return null
-  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000
-}
-
-function todayNumber(now: Date): number {
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000
 }
 
 export function getCnhFlag(

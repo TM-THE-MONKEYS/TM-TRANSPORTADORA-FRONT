@@ -7,6 +7,17 @@ import {
 } from "@/lib/freight/driver-commission"
 import { generateId } from "@/lib/mocks/store"
 
+/** `YYYY-MM-DD` relativo a hoje: o demo do Início não "envelhece". */
+function dueIn(days: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const dd = String(d.getDate()).padStart(2, "0")
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
+const nowIso = new Date().toISOString()
+
 /** Lançamentos financeiros mock (fonte única para `finance.ts`). */
 export const mockFinanceEntries: FinanceEntry[] = [
   {
@@ -31,6 +42,65 @@ export const mockFinanceEntries: FinanceEntry[] = [
     data_vencimento: "2026-05-30",
     created_at: "2026-05-20T08:00:00Z",
     updated_at: "2026-05-20T08:00:00Z",
+  },
+  // Início do financeiro: a receber/pagar em 7 dias e vencidos.
+  {
+    id: "fin-4",
+    tipo: "receita",
+    categoria: "Frete",
+    descricao: "Frete OF-2026-0003",
+    valor: 6400,
+    status: "pendente",
+    freight_id: "frt-3",
+    data_vencimento: dueIn(2),
+    created_at: nowIso,
+    updated_at: nowIso,
+  },
+  {
+    id: "fin-5",
+    tipo: "despesa",
+    categoria: "Pedágio",
+    descricao: "Pedágios da semana",
+    valor: 860,
+    status: "pendente",
+    data_vencimento: dueIn(5),
+    created_at: nowIso,
+    updated_at: nowIso,
+  },
+  {
+    id: "fin-6",
+    tipo: "despesa",
+    categoria: "Seguro",
+    descricao: "Seguro da frota (parcela 4/12)",
+    valor: 3200,
+    status: "pendente",
+    data_vencimento: dueIn(-3),
+    created_at: nowIso,
+    updated_at: nowIso,
+  },
+  {
+    id: "fin-7",
+    tipo: "receita",
+    categoria: "Frete",
+    descricao: "Frete OF-2026-0002",
+    valor: 9200,
+    status: "vencido",
+    freight_id: "frt-2",
+    data_vencimento: dueIn(-6),
+    created_at: nowIso,
+    updated_at: nowIso,
+  },
+  {
+    id: "fin-8",
+    tipo: "receita",
+    categoria: "Frete",
+    descricao: "Frete OF-2026-0004",
+    valor: 11800,
+    status: "pendente",
+    freight_id: "frt-4",
+    data_vencimento: dueIn(6),
+    created_at: nowIso,
+    updated_at: nowIso,
   },
 ]
 

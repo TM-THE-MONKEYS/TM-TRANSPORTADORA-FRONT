@@ -46,7 +46,7 @@ export function ChangePasswordForm() {
       await refreshUser()
       toast.success("Senha alterada com sucesso")
       if (user) {
-        router.push(getDefaultHomeRoute(user.role, user.permissions))
+        router.push(getDefaultHomeRoute())
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao alterar senha")
@@ -113,7 +113,7 @@ export function ChangePasswordForm() {
             </Button>
             {!isProvisional && user && (
               <Button type="button" variant="outline" asChild>
-                <Link href={getDefaultHomeRoute(user.role, user.permissions)}>Cancelar</Link>
+                <Link href={getDefaultHomeRoute()}>Cancelar</Link>
               </Button>
             )}
           </div>

@@ -11,9 +11,9 @@ components/layout/
   app-footer.tsx       # Footer — copyright dinâmico
   dashboard-shell.tsx  # Wrapper: empilha os 4 blocos acima
 
-components/dashboard/
-  home-hub.tsx         # Landing pós-login: saudação + grid de módulos
-  home-hub-card.tsx    # Card individual, sem lógica de domínio
+components/home/
+  home-view.tsx        # Início (pós-login): escolhe a versão pelo papel
+  home-ui.tsx          # HomeSection, erro por bloco, foco e entrada
 
 hooks/
   use-active-route.ts  # Comparação de rota ativa (href exato ou prefixo)
@@ -31,7 +31,7 @@ hooks/
 ## O que NÃO muda
 
 - `AppHeader`, `AppNavStrip`, `AppFooter`, `DashboardShell` — nenhuma string de marca ou rota hardcoded
-- `HomeHub` e `HomeHubCard` — agnósticos de domínio; recebem tudo via props
+- Blocos do Início (`HomeSection`, `TodayStats`, `NeedsYouList`, `QuickActions`) — recebem tudo via props; os dados vêm de `lib/home/*` e dos hooks `use-home-*`
 
 ## Checklist de customização para um novo app
 
@@ -39,7 +39,7 @@ hooks/
 - [ ] Definir `DASHBOARD_MODULE_ROUTES` com as rotas do novo domínio
 - [ ] Mapear ícones em `lib/navigation/nav-icons.ts`
 - [ ] Ajustar tokens de cor em `app/globals.css` se a identidade visual mudar
-- [ ] Revisar `MODULE_COLOR_VARS` em `components/dashboard/home-hub.tsx` para os novos hrefs
+- [ ] Revisar as ações rápidas e pendências em `lib/home/` para o novo domínio
 
 ## Fluxo de dados
 
@@ -50,19 +50,5 @@ siteConfig (lib/site-config.ts)
 
 DASHBOARD_MODULE_ROUTES → getAllowedNavRoutes(role, permissions)
   └─► AppNavStrip (faixa horizontal, estado ativo via useActiveRoute)
-  └─► HomeHub → HomeHubCard[] (grid da landing)
-```
-
-## Adicionando subtítulo com dados reais a um card
-
-O `HomeHubCard` aceita `subtitle?: string`. Para popular:
-
-1. Chame o serviço correspondente (`lib/api/services/freight.ts`, etc.) dentro do `HomeHub` usando SWR.
-2. Passe o resultado como `subtitle` ao `HomeHubCard` — o card em si nunca faz fetch.
-
-```tsx
-// Exemplo dentro de HomeHub
-const { data } = useSWR("fretes-ativos", getActiveFreightsCount)
-// ...
-<HomeHubCard subtitle={data ? `${data} em andamento` : undefined} ... />
+  └─► Início → atalhos do menu para papel sem dados próprios
 ```

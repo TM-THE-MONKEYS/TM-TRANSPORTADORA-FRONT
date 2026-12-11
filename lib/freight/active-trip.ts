@@ -52,7 +52,7 @@ export function findActiveFreightByTruck(
   )
 }
 
-export function getDriverName(drivers: Driver[], id?: string | null): string | undefined {
+export function getDriverName(drivers: Pick<Driver, "id" | "name">[], id?: string | null): string | undefined {
   if (!id) return undefined
   return drivers.find((d) => d.id === id)?.name
 }

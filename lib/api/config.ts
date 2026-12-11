@@ -21,10 +21,11 @@ export function isApiUrlConfigured(): boolean {
 }
 
 export function shouldUseMocks(): boolean {
+  // Produção nunca usa mocks (usuários demo com senha conhecida), nem com a
+  // flag ligada. O next.config.ts já recusa o build; isto é a segunda trava.
+  if (process.env.NODE_ENV === "production") return false
   if (process.env.NEXT_PUBLIC_USE_MOCKS === "false") return false
   if (process.env.NEXT_PUBLIC_USE_MOCKS === "true") return true
-  // Production must not silently fall back to seeded demo credentials.
-  if (process.env.NODE_ENV === "production") return false
   return !isApiUrlConfigured()
 }
 

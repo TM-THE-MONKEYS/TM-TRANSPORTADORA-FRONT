@@ -20,7 +20,7 @@ Acesse [http://localhost:3000](http://localhost:3000).
 
 ### Demo (mocks)
 
-Com `NEXT_PUBLIC_USE_MOCKS=true`:
+Com `NEXT_PUBLIC_USE_MOCKS=true` e `npm run dev` (só em desenvolvimento: build ou `next start` de produção com a flag ligada falham de propósito):
 
 | E-mail | Senha | Perfil |
 |--------|-------|--------|
@@ -46,7 +46,7 @@ NEXT_PUBLIC_USE_MOCKS=false
 |----------|-----------|
 | `NEXT_PUBLIC_API_URL` | URL do FastAPI (repo `TM-TRANSPORTADORA-API`) |
 | `NEXT_PUBLIC_APP_URL` | URL pública do front |
-| `NEXT_PUBLIC_USE_MOCKS` | `true` = dados mock quando API ausente |
+| `NEXT_PUBLIC_USE_MOCKS` | `true` = dados mock (só em dev; em produção o build recusa `true` e o app ignora a flag) |
 
 ## Módulos MVP
 
@@ -67,7 +67,7 @@ NEXT_PUBLIC_USE_MOCKS=false
 
 1. Importe o repositório na Vercel.
 2. Configure `NEXT_PUBLIC_API_URL` apontando para o backend em produção.
-3. `NEXT_PUBLIC_USE_MOCKS=false` em produção.
+3. `NEXT_PUBLIC_USE_MOCKS=false` (ou ausente) em produção. Com `true` o build falha com mensagem explicando.
 4. Build command: `npm run build`
 
 ## Backend

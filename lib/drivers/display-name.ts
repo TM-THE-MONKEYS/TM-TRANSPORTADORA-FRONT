@@ -14,7 +14,7 @@ export type DriverReference = {
  */
 export function resolveDriverDisplayName(
   ref: DriverReference,
-  drivers?: Driver[],
+  drivers?: Pick<Driver, "id" | "name">[],
 ): string {
   if (ref.driver_id) {
     const active = drivers ? getDriverName(drivers, ref.driver_id) : undefined
