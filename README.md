@@ -47,6 +47,7 @@ NEXT_PUBLIC_USE_MOCKS=false
 | `NEXT_PUBLIC_API_URL` | URL do FastAPI (repo `TM-TRANSPORTADORA-API`) |
 | `NEXT_PUBLIC_APP_URL` | URL pública do front |
 | `NEXT_PUBLIC_USE_MOCKS` | `true` = dados mock (só em dev; em produção o build recusa `true` e o app ignora a flag) |
+| `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` | Opcional. Chave do Google Maps Embed API (mini mapa da rota nos cards e no detalhe do frete). Pública: restrinja por domínio (HTTP referrer: domínio de produção, preview da Vercel e `localhost:3000` se quiser em dev) e só à "Maps Embed API". Vazia = placeholder "Origem → Destino", sem chamar o Google. A CSP já libera `frame-src https://www.google.com`. |
 
 ## Módulos MVP
 
