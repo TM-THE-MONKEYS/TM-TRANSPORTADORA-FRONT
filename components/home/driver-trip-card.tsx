@@ -5,11 +5,13 @@ import { ArrowRight, CalendarClock, Flag, MapPin, Navigation, Package, Play, Tru
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FreightStatusBadge } from "@/components/fretes/freight-status-badge"
+import { RouteMapPreview } from "@/components/shared/route-map-preview"
 import { formatDateBR } from "@/lib/format/dates"
 import { daysUntil } from "@/lib/home/day"
 import { driverTripAction } from "@/lib/home/driver-trip"
 import { formatFreightRouteShort } from "@/lib/freight/route-label"
 import { EXTERNAL_LINK_PROPS, googleMapsUrl, wazeUrl } from "@/lib/navigation/route-links"
+import { freightRoutePlaces } from "@/lib/navigation/route-embed"
 import { cn } from "@/lib/utils"
 import type { FreightOrder } from "@/types"
 import { HOME_FOCUS, HomeBlockError, HomeSection } from "./home-ui"
@@ -157,6 +159,13 @@ export function DriverTripCard({
     >
       <div className="flex flex-col gap-5">
         <RouteLine freight={current} />
+
+        <RouteMapPreview
+          {...freightRoutePlaces(current)}
+          height={180}
+          href={`/dashboard/fretes/${current.id}`}
+          linkLabel={`Abrir frete ${current.code}`}
+        />
 
         <dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <div className="flex items-center gap-1.5">

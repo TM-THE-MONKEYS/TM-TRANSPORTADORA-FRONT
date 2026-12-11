@@ -18,13 +18,16 @@ import {
 import { Button } from "@/components/ui/button"
 import { CardContent } from "@/components/ui/card"
 import { ClickableListCard } from "@/components/shared/clickable-list-card"
+import { RouteMapPreview } from "@/components/shared/route-map-preview"
 import {
   MONITOR_STATE_LABELS,
+  monitorStateShowsRouteMap,
   type AttentionFlag,
   type MonitorState,
   type MonitorTruck,
 } from "@/lib/fleet/monitor-status"
 import { EXTERNAL_LINK_PROPS, googleMapsUrl, wazeUrl } from "@/lib/navigation/route-links"
+import { freightRoutePlaces } from "@/lib/navigation/route-embed"
 import { formatDateBR } from "@/lib/format/dates"
 import {
   MONITOR_STATE_TONE,
@@ -129,11 +132,17 @@ function StateBody({ item }: { item: MonitorTruck }) {
   const { state, freight, truck } = item
   const km = `${truck.mileage_km.toLocaleString("pt-BR")} km`
 
-  if ((state === "em_viagem" || state === "aguardando_inicio") && freight) {
+  if (monitorStateShowsRouteMap(state) && freight) {
     const ago = updatedAgo(freight.updated_at)
     return (
       <>
         <TripDetails freight={freight} driverName={item.driverName} />
+        <RouteMapPreview
+          {...freightRoutePlaces(freight)}
+          height={140}
+          href={`/dashboard/fretes/${freight.id}`}
+          linkLabel={`Abrir frete ${freight.code}`}
+        />
         {state === "aguardando_inicio" ? (
           <p className="text-xs text-muted-foreground">Motorista ainda não registrou o KM inicial.</p>
         ) : ago ? (

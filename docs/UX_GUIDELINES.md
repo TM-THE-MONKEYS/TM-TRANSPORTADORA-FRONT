@@ -118,7 +118,22 @@ Tela de "olhar a operação agora": cabeçalho → contadores → filtros → gr
 - Contadores batem com a cor dos cards: Em viagem (verde) + Parados (vermelho) + Atenção (amarelo) + inativos (cinza, citados no Total) = Total.
 - "Atualizado há X" no card usa `updated_at` do frete (a lista ainda não traz a hora de início da viagem).
 - Waze / Google Maps: só cidade/UF do destino, URL-encoded, nova aba com `rel="noopener noreferrer"`, sem API key (`lib/navigation/route-links.ts`).
+- Mini mapa da rota (140 px) só em "Em viagem" e "Viagem atribuída, não iniciada" (`monitorStateShowsRouteMap`); parado, manutenção e inativo sem mapa. Clique no mapa abre o frete (não o caminhão). Ver "Mini mapa da rota" abaixo.
 - Atualiza a cada 60 s, ao voltar o foco e no botão "Atualizar agora"; filtro na URL (`?estado=em_viagem|parados|atencao`).
+
+## Mini mapa da rota (`RouteMapPreview`)
+
+Visualização rápida da rota, não navegação (para navegar: botões Waze / Google Maps).
+
+- **Fonte:** Google Maps Embed API, modo `directions` (`lib/navigation/route-embed.ts`). Grátis e sem cota, segundo o Google. Chave em `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` (pública, restrita só à Maps Embed API e aos referrers `https://tm-transportadora.vercel.app/*`, `https://tm-transportadora-staging.vercel.app/*` e `http://localhost:3000/*`). Previews `*-git-*` da Vercel ficam sem mapa (placeholder ou erro do Google); **nunca** liberar `*.vercel.app`.
+- **Onde:** card do Monitoramento em viagem / viagem atribuída (140 px), card "Sua viagem" na Home do motorista (180 px), detalhe do frete (260 px).
+- **URL:** host fixo `https://www.google.com/maps/embed/v1/directions`, `mode=driving`, cada lugar com `encodeURIComponent`. LGPD: cards do Monitoramento e "Sua viagem" usam `precision: "city"` (padrão) e mandam só "Cidade, UF, Brasil"; logradouro + bairro só no detalhe do frete (`precision: "address"`). Paradas viram `waypoints` (máx. 20) com a mesma precisão. Nunca cliente, motorista, placa, código ou id.
+- **Carga:** o iframe só é montado quando o bloco chega a 200 px da tela (IntersectionObserver) e ainda usa `loading="lazy"`; skeleton até o `onLoad`. 30 caminhões não abrem 30 mapas de uma vez.
+- **Interação:** uma camada por cima bloqueia arrastar/zoom; com `href`, ela é o link para o frete (com `aria-label` "Abrir frete X") e não ativa o card em volta. No detalhe a camada só bloqueia. iframe fora da ordem de Tab, sem `allowfullscreen`, `title` "Rota de Curitiba/PR a Porto Alegre/RS".
+- **Referrer:** `referrerPolicy="strict-origin-when-cross-origin"` (recomendado pela doc do Embed; manda só o domínio, o que a restrição por domínio exige). Não usar `no-referrer`.
+- **Sem chave ou sem origem/destino:** placeholder discreto com ícone `Route` e "Curitiba/PR → Porto Alegre/RS" (ou "Origem → Destino"), sem chamar o Google.
+- **CSP:** `frame-src https://www.google.com/maps/embed/` em `next.config.ts` (só o caminho do Embed). Sem `sandbox` no iframe.
+- **Tamanho:** a doc do Embed diz que mapas com menos de 200 px em qualquer dimensão não são suportados; o card usa 140 px por decisão de produto. Se o Google renderizar mal, subir para 200 px no card.
 
 ## Padrões por tipo de tela
 
