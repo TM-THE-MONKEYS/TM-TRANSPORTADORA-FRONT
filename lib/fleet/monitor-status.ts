@@ -149,6 +149,14 @@ export function needsAttention(item: Pick<MonitorTruck, "state">): boolean {
   return item.state === "manutencao" || item.state === "aguardando_inicio"
 }
 
+/**
+ * Mini mapa da rota no card: só com viagem em curso ou atribuída
+ * (parado, manutenção e inativo não têm rota a mostrar).
+ */
+export function monitorStateShowsRouteMap(state: MonitorState): boolean {
+  return state === "em_viagem" || state === "aguardando_inicio"
+}
+
 export function matchesMonitorFilter(item: MonitorTruck, filter: MonitorFilter): boolean {
   switch (filter) {
     case "em_viagem":
