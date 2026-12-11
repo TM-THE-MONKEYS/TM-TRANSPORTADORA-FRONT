@@ -49,6 +49,8 @@ const securityHeaders = [
       "img-src 'self' data: blob: https:",
       "font-src 'self' https://fonts.gstatic.com",
       `connect-src ${connectSrc}`,
+      // Mini mapa da rota (Google Maps Embed). Sem isto cai em default-src 'self'.
+      "frame-src https://www.google.com",
       "frame-ancestors 'none'",
     ].join("; "),
   },
